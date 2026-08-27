@@ -10,7 +10,7 @@ interface Slot {
   startTime: string;
   endTime: string;
   location: string;
-  isBooked: boolean;
+  isAvailable: boolean;
 }
 
 export default function BookingPage() {
@@ -169,12 +169,12 @@ export default function BookingPage() {
                         return (
                           <button
                             key={slot._id}
-                            disabled={slot.isBooked}
+                            disabled={!slot.isAvailable}
                             onClick={() => toggleSlot(slot)}
                             className={`
                               p-4 rounded-lg text-sm border transition
                               ${
-                                slot.isBooked
+                                !slot.isAvailable
                                   ? "bg-gray-200 text-gray-900 cursor-not-allowed"
                                   : selected
                                   ? "bg-blue-600 text-white font-medium border-blue-600"

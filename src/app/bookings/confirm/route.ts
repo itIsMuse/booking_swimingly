@@ -35,11 +35,6 @@ export async function POST(req: Request) {
     if (!slot)
       return NextResponse.json({ success: false, error: "Timeslot not found" });
 
-    if (slot.isBooked)
-      return NextResponse.json({
-        success: false,
-        error: "This timeslot is already booked.",
-      });
 
     // Create booking
     const booking = await Booking.create({
@@ -51,10 +46,6 @@ export async function POST(req: Request) {
       location: slot.location,
       status: "CONFIRMED",
     });
-
-    // Update slot + payment
-    slot.isBooked = true;
-    await slot.save();
 
     payment.bookingId = booking._id;
     await payment.save();

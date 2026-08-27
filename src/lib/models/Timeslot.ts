@@ -1,33 +1,69 @@
-import mongoose, { Schema, models, model, Model } from "mongoose";
+import mongoose, {
+  Schema,
+  models,
+  model,
+  Model,
+} from "mongoose";
 
 export interface ITimeslot {
-  date: Date;
-  time: string;
-  location: "Novatel" | "Godaif Village" | "Lekki Grand View";
-  isBooked: boolean;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  location: "Godaif Village" | "Eko Club";
+  isAvailable: boolean;
 }
 
 const TimeslotSchema = new Schema<ITimeslot>(
   {
-    date: { type: Date, required: true },
-    time: { type: String, required: true },
-    location: {
+    dayOfWeek: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 6,
+    },
+
+    startTime: {
       type: String,
-      enum: ["Novatel", "Godaif Village", "Lekki Grand View"],
       required: true,
     },
-    isBooked: { type: Boolean, default: false },
+
+    endTime: {
+      type: String,
+      required: true,
+    },
+
+    location: {
+      type: String,
+      enum: ["Godaif Village", "Eko Club"],
+      required: true,
+    },
+
+    // Admin will eventually control this.
+    isAvailable: {
+      type: Boolean,
+      default: true,
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-// ✅ UNIQUE INDEX (VERY IMPORTANT)
+// Prevent duplicate recurring availability slots.
 TimeslotSchema.index(
-  { date: 1, time: 1, location: 1 },
-  { unique: true }
+  {
+    dayOfWeek: 1,
+    startTime: 1,
+    endTime: 1,
+    location: 1,
+  },
+  {
+    unique: true,
+  }
 );
 
 const Timeslot: Model<ITimeslot> =
-  models.Timeslot || model<ITimeslot>("Timeslot", TimeslotSchema);
+  models.Timeslot ||
+  model<ITimeslot>("Timeslot", TimeslotSchema);
 
 export default Timeslot;

@@ -1,0 +1,42 @@
+import { NextResponse } from "next/server";
+import { connectToDB } from "@/lib/db";
+import Booking from "@/lib/models/Booking";
+
+export async function GET() {
+  try {
+    await connectToDB();
+
+    const bookings = await Booking.find({
+      bookingStatus: "pending",
+    })
+      .populate(
+        "student",
+        "fullName email phone package lessonsRemaining"
+      )
+      .populate(
+        "timeslot",
+        "dayOfWeek startTime endTime location"
+      )
+      .sort({
+        createdAt: -1,
+      });
+
+    return NextResponse.json({
+      success: true,
+      bookings,
+    });
+  } catch (error: any) {
+    console.error(
+      "Failed to fetch pending bookings:",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Failed to load pending bookings",
+      },
+      { status: 500 }
+    );
+  }
+}
