@@ -54,6 +54,38 @@ const StudentSchema = new Schema(
     default: "",
 },
 
+learningPlan: {
+  currentSkill: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+
+  learningGoal: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+
+  currentFocus: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+
+  nextClassFocus: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+
+  nextClassObjectives: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+},
+
     status: {
       type: String,
       enum: ["active", "inactive"],

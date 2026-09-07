@@ -183,28 +183,51 @@ function FixedScheduleContent() {
     setMessage("");
 
     try {
-      const res = await fetch("/api/students/schedule", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          studentId,
-          scheduleType: "fixed",
-          location,
-          timeslotIds: selectedSlots.map(
-            (slot) => slot._id
-          ),
-        }),
-      });
+      const res = await fetch(`/api/students/${studentId}/schedule`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    studentId,
+    scheduleType: "fixed",
+    location,
+    timeslotIds: selectedSlots.map((slot) => slot._id),
+  }),
+});
 
-      const data = await res.json();
+      const responseText = await res.text();
 
-      if (!res.ok) {
-        throw new Error(
-          data.error || "Failed to save schedule"
-        );
-      }
+console.log("FIXED SCHEDULE RESPONSE:", {
+  status: res.status,
+  statusText: res.statusText,
+  body: responseText,
+});
+
+let data: any = {};
+
+try {
+  data = responseText
+    ? JSON.parse(responseText)
+    : {};
+} catch (parseError) {
+  console.error(
+    "Could not parse server response:",
+    parseError
+  );
+
+  throw new Error(
+    `Server returned an invalid response (${res.status}).`
+  );
+}
+
+if (!res.ok) {
+  throw new Error(
+    data.error ||
+      data.message ||
+      "Failed to save schedule"
+  );
+}
 
       router.push(
         `/welcome?id=${studentId}&schedule=fixed`

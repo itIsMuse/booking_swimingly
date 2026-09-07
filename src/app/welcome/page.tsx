@@ -2,7 +2,6 @@
 
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Image from "next/image";
 
 function WelcomeContent() {
   const searchParams = useSearchParams();
@@ -13,21 +12,29 @@ function WelcomeContent() {
   return (
     <main className="min-h-screen bg-[#00102e] flex items-center justify-center px-5 py-16">
       <div className="w-full max-w-7xl">
+
         {/* Logo */}
         <div className="flex justify-center mb-12">
-          <Image
-            src="/logo.png"
-            alt="Swimingly"
-            width={180}
-            height={60}
-          />
+          <div className="text-center">
+            <div className="text-white text-4xl font-bold tracking-tight">
+              Swimingly<span className="text-blue-300">.</span>
+            </div>
+
+            <p className="text-blue-300 text-xs tracking-[0.35em] uppercase mt-1">
+              Swimming School
+            </p>
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-2 gap-14 items-center">
+
           {/* LEFT */}
+
           <div>
             <div className="inline-flex items-center bg-green-500/15 border border-green-500/30 rounded-full px-5 py-2 mb-8">
-              <span className="text-green-400 text-xl mr-2">✓</span>
+              <span className="text-green-400 text-xl mr-2">
+                ✓
+              </span>
 
               <span className="text-green-300 font-medium">
                 Payment Confirmed
@@ -52,12 +59,14 @@ function WelcomeContent() {
             </p>
 
             {/* Progress */}
+
             <div className="mt-12">
               <p className="text-white font-semibold mb-5">
                 Next Steps
               </p>
 
               <div className="space-y-4">
+
                 <div className="flex items-center text-green-400">
                   ✓
                   <span className="ml-3">
@@ -85,12 +94,15 @@ function WelcomeContent() {
                     Start Swimming
                   </span>
                 </div>
+
               </div>
             </div>
           </div>
 
           {/* RIGHT */}
+
           <div className="bg-white rounded-3xl p-10 shadow-2xl">
+
             <h2 className="text-3xl font-bold text-[#00102e]">
               Choose Your Schedule
             </h2>
@@ -100,6 +112,7 @@ function WelcomeContent() {
             </p>
 
             {/* Package */}
+
             <div className="mt-8 bg-[#084f70] rounded-2xl text-white p-6">
               <p className="uppercase text-sm opacity-80 tracking-widest">
                 Training Package
@@ -115,8 +128,9 @@ function WelcomeContent() {
             </div>
 
             {/* Fixed */}
+
             <div className="mt-8 border rounded-xl p-6 hover:border-[#084f70] hover:shadow-lg transition">
-              <h3 className="text-2xl font-semibold">
+              <h3 className="text-2xl font-semibold text-[#00102e]">
                 Fixed Schedule
               </h3>
 
@@ -128,7 +142,9 @@ function WelcomeContent() {
 
               <button
                 onClick={() =>
-                  router.push(`/schedule/fixed?id=${studentId}`)
+                  router.push(
+                    `/schedule/fixed?id=${studentId}`
+                  )
                 }
                 className="block w-full text-center mt-6 bg-[#084f70] hover:bg-[#04344b] transition text-white py-3 rounded-lg font-semibold"
               >
@@ -137,8 +153,9 @@ function WelcomeContent() {
             </div>
 
             {/* Flexible */}
+
             <div className="mt-5 border rounded-xl p-6 hover:border-[#084f70] hover:shadow-lg transition">
-              <h3 className="text-2xl font-semibold">
+              <h3 className="text-2xl font-semibold text-[#00102e]">
                 Flexible Schedule
               </h3>
 
@@ -150,7 +167,9 @@ function WelcomeContent() {
 
               <button
                 onClick={() =>
-                  router.push(`/schedule/flexible?id=${studentId}`)
+                  router.push(
+                    `/schedule/flexible?id=${studentId}`
+                  )
                 }
                 className="block w-full text-center mt-6 bg-[#084f70] hover:bg-[#04344b] transition text-white py-3 rounded-lg font-semibold"
               >
@@ -159,6 +178,7 @@ function WelcomeContent() {
             </div>
 
             {/* WhatsApp */}
+
             <div className="mt-8 bg-gray-100 rounded-xl p-5 text-center">
               <p className="font-semibold text-[#00102e]">
                 Need help deciding?
@@ -177,6 +197,7 @@ function WelcomeContent() {
                 Chat on WhatsApp
               </a>
             </div>
+
           </div>
         </div>
       </div>
@@ -186,7 +207,15 @@ function WelcomeContent() {
 
 export default function WelcomePage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#00102e] flex items-center justify-center">
+          <p className="text-white text-xl">
+            Loading...
+          </p>
+        </main>
+      }
+    >
       <WelcomeContent />
     </Suspense>
   );

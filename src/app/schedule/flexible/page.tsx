@@ -38,10 +38,14 @@ function FlexibleScheduleContent() {
 
   const studentId = searchParams.get("id");
 
-  const [student, setStudent] = useState<Student | null>(null);
-  const [slots, setSlots] = useState<Timeslot[]>([]);
+  const [student, setStudent] =
+    useState<Student | null>(null);
 
-  const [location, setLocation] = useState("");
+  const [slots, setSlots] =
+    useState<Timeslot[]>([]);
+
+  const [location, setLocation] =
+    useState("");
 
   const [selectedLessons, setSelectedLessons] =
     useState<SelectedLesson[]>([]);
@@ -49,19 +53,27 @@ function FlexibleScheduleContent() {
   const [activeDate, setActiveDate] =
     useState<Date | null>(null);
 
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [loading, setLoading] =
+    useState(true);
+
+  const [saving, setSaving] =
+    useState(false);
+
+  const [message, setMessage] =
+    useState("");
 
   // Next 14 days
   const days = Array.from(
     { length: 14 },
-    (_, index) => addDays(new Date(), index)
+    (_, index) =>
+      addDays(new Date(), index)
   );
 
   useEffect(() => {
     if (!studentId) {
-      setMessage("Student information is missing.");
+      setMessage(
+        "Student information is missing."
+      );
       setLoading(false);
       return;
     }
@@ -73,33 +85,49 @@ function FlexibleScheduleContent() {
     try {
       setLoading(true);
 
-      const [studentRes, slotsRes] = await Promise.all([
-        fetch(`/api/students/${studentId}`),
+      const [
+        studentRes,
+        slotsRes,
+      ] = await Promise.all([
+        fetch(
+          `/api/students/${studentId}`
+        ),
         fetch("/api/timeslots"),
       ]);
 
-      const studentData = await studentRes.json();
-      const slotsData = await slotsRes.json();
+      const studentData =
+        await studentRes.json();
+
+      const slotsData =
+        await slotsRes.json();
 
       if (!studentRes.ok) {
         throw new Error(
-          studentData.message || "Failed to load student"
+          studentData.message ||
+            "Failed to load student"
         );
       }
 
       if (!slotsRes.ok) {
         throw new Error(
-          slotsData.error || "Failed to load timeslots"
+          slotsData.error ||
+            "Failed to load timeslots"
         );
       }
 
-      setStudent(studentData.student);
-      setSlots(slotsData.slots || []);
+      setStudent(
+        studentData.student
+      );
+
+      setSlots(
+        slotsData.slots || []
+      );
     } catch (error: any) {
       console.error(error);
 
       setMessage(
-        error.message || "Something went wrong."
+        error.message ||
+          "Something went wrong."
       );
     } finally {
       setLoading(false);
@@ -107,7 +135,8 @@ function FlexibleScheduleContent() {
   }
 
   function getSlotsForDay(day: Date) {
-    const dayOfWeek = day.getDay();
+    const dayOfWeek =
+      day.getDay();
 
     return slots.filter(
       (slot) =>
@@ -118,14 +147,16 @@ function FlexibleScheduleContent() {
   }
 
   function isDateSelected(day: Date) {
-  return (
-    activeDate?.toDateString() === day.toDateString() ||
-    selectedLessons.some(
-      (lesson) =>
-        lesson.date.toDateString() === day.toDateString()
-    )
-  );
-}
+    return (
+      activeDate?.toDateString() ===
+        day.toDateString() ||
+      selectedLessons.some(
+        (lesson) =>
+          lesson.date.toDateString() ===
+          day.toDateString()
+      )
+    );
+  }
 
   function isSlotSelected(
     day: Date,
@@ -146,16 +177,22 @@ function FlexibleScheduleContent() {
 
   function selectSlot(slot: Timeslot) {
     if (!activeDate) {
-      setMessage("Please select a date first.");
+      setMessage(
+        "Please select a date first."
+      );
       return;
     }
 
-    const alreadySelected = isSlotSelected(
-      activeDate,
-      slot
-    );
+    const alreadySelected =
+      isSlotSelected(
+        activeDate,
+        slot
+      );
 
-    // Remove selected lesson
+    // ---------------------------------
+    // REMOVE SELECTED LESSON
+    // ---------------------------------
+
     if (alreadySelected) {
       setSelectedLessons(
         selectedLessons.filter(
@@ -172,15 +209,10 @@ function FlexibleScheduleContent() {
       return;
     }
 
-    // Maximum 2 flexible lessons
-    if (selectedLessons.length >= 2) {
-      setMessage(
-        "You can request a maximum of 2 lessons per week."
-      );
-      return;
-    }
+    // ---------------------------------
+    // ONLY ONE LESSON PER DAY
+    // ---------------------------------
 
-    // Only one lesson per day
     const alreadySelectedThatDay =
       selectedLessons.some(
         (lesson) =>
@@ -194,6 +226,31 @@ function FlexibleScheduleContent() {
       );
       return;
     }
+
+    // ---------------------------------
+    // CANNOT EXCEED LESSONS REMAINING
+    // ---------------------------------
+
+    if (
+      student &&
+      selectedLessons.length >=
+        student.lessonsRemaining
+    ) {
+      setMessage(
+        `You only have ${
+          student.lessonsRemaining
+        } lesson${
+          student.lessonsRemaining === 1
+            ? ""
+            : "s"
+        } remaining.`
+      );
+      return;
+    }
+
+    // ---------------------------------
+    // ADD LESSON
+    // ---------------------------------
 
     setSelectedLessons([
       ...selectedLessons,
@@ -209,7 +266,8 @@ function FlexibleScheduleContent() {
   function removeLesson(index: number) {
     setSelectedLessons(
       selectedLessons.filter(
-        (_, lessonIndex) => lessonIndex !== index
+        (_, lessonIndex) =>
+          lessonIndex !== index
       )
     );
 
@@ -218,12 +276,16 @@ function FlexibleScheduleContent() {
 
   async function submitRequests() {
     if (!studentId) {
-      setMessage("Student information is missing.");
+      setMessage(
+        "Student information is missing."
+      );
       return;
     }
 
     if (!student) {
-      setMessage("Student information is unavailable.");
+      setMessage(
+        "Student information is unavailable."
+      );
       return;
     }
 
@@ -235,7 +297,9 @@ function FlexibleScheduleContent() {
     }
 
     if (!location) {
-      setMessage("Please select a location.");
+      setMessage(
+        "Please select a location."
+      );
       return;
     }
 
@@ -246,19 +310,18 @@ function FlexibleScheduleContent() {
       return;
     }
 
-    if (selectedLessons.length > 2) {
-      setMessage(
-        "You can request a maximum of 2 lessons per week."
-      );
-      return;
-    }
+    // ---------------------------------
+    // CANNOT EXCEED LESSONS REMAINING
+    // ---------------------------------
 
     if (
       selectedLessons.length >
       student.lessonsRemaining
     ) {
       setMessage(
-        `You only have ${student.lessonsRemaining} lesson${
+        `You only have ${
+          student.lessonsRemaining
+        } lesson${
           student.lessonsRemaining === 1
             ? ""
             : "s"
@@ -271,25 +334,30 @@ function FlexibleScheduleContent() {
     setMessage("");
 
     try {
-      const requests = selectedLessons.map(
-        (lesson) => ({
-          studentId,
-          location,
-          date: format(
-            lesson.date,
-            "yyyy-MM-dd"
-          ),
-          timeslotId: lesson.slot._id,
-        })
-      );
+      const requests =
+        selectedLessons.map(
+          (lesson) => ({
+            studentId,
+            location,
+            date: format(
+              lesson.date,
+              "yyyy-MM-dd"
+            ),
+            timeslotId:
+              lesson.slot._id,
+          })
+        );
 
       const res = await fetch(
-        "/api/students/flexible-schedule",
+        `/api/students/${studentId}/schedule/flexible-schedule`,
         {
           method: "POST",
+
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
+
           body: JSON.stringify({
             studentId,
             location,
@@ -298,11 +366,39 @@ function FlexibleScheduleContent() {
         }
       );
 
-      const data = await res.json();
+      const responseText =
+        await res.text();
+
+      console.log(
+        "FLEXIBLE SCHEDULE RESPONSE:",
+        {
+          status: res.status,
+          statusText: res.statusText,
+          body: responseText,
+        }
+      );
+
+      let data: any = {};
+
+      try {
+        data = responseText
+          ? JSON.parse(responseText)
+          : {};
+      } catch (parseError) {
+        console.error(
+          "Could not parse server response:",
+          parseError
+        );
+
+        throw new Error(
+          `Server returned an invalid response (${res.status}).`
+        );
+      }
 
       if (!res.ok) {
         throw new Error(
           data.error ||
+            data.message ||
             "Failed to submit schedule requests"
         );
       }
@@ -337,6 +433,7 @@ function FlexibleScheduleContent() {
       <div className="max-w-6xl mx-auto">
 
         {/* HEADER */}
+
         <div className="text-center mb-12">
           <p className="text-blue-300 font-semibold tracking-wide">
             FLEXIBLE SCHEDULE
@@ -347,13 +444,16 @@ function FlexibleScheduleContent() {
           </h1>
 
           <p className="text-gray-300 mt-4 max-w-2xl mx-auto">
-            Choose up to 2 lessons for the week based
-            on your availability. Each request must be
+            Choose the lessons that work best
+            for your schedule. You can request
+            as many lessons as you have
+            remaining. Each request must be
             approved by the Swimingly team.
           </p>
         </div>
 
         {/* STUDENT */}
+
         {student && (
           <div className="bg-white rounded-2xl p-6 mb-8">
             <p className="text-sm text-gray-500">
@@ -365,68 +465,92 @@ function FlexibleScheduleContent() {
             </h2>
 
             <p className="text-gray-500 mt-1">
-              {student.lessonsRemaining} lessons remaining
+              {student.lessonsRemaining}{" "}
+              lesson
+              {student.lessonsRemaining ===
+              1
+                ? ""
+                : "s"}{" "}
+              remaining
             </p>
           </div>
         )}
 
         {/* LOCATION */}
+
         <div className="bg-white rounded-2xl p-6 mb-8">
           <h2 className="text-xl font-bold text-[#00102e]">
             1. Choose your location
           </h2>
 
           <div className="grid md:grid-cols-2 gap-4 mt-5">
-            {LOCATIONS.map((option) => (
-              <button
-                key={option}
-                onClick={() => {
-                  setLocation(option);
-                  setActiveDate(null);
-                  setSelectedLessons([]);
-                  setMessage("");
-                }}
-                className={`p-5 rounded-xl border-2 text-left transition ${
-                  location === option
-                    ? "border-[#084f70] bg-[#084f70] text-white"
-                    : "border-gray-200 hover:border-[#084f70]"
-                }`}
-              >
-                <p className="font-bold text-lg">
-                  {option}
-                </p>
+            {LOCATIONS.map(
+              (option) => (
+                <button
+                  key={option}
+                  onClick={() => {
+                    setLocation(
+                      option
+                    );
 
-                <p
-                  className={`text-sm mt-2 ${
+                    setActiveDate(
+                      null
+                    );
+
+                    setSelectedLessons(
+                      []
+                    );
+
+                    setMessage("");
+                  }}
+                  className={`p-5 rounded-xl border-2 text-left transition ${
                     location === option
-                      ? "text-blue-100"
-                      : "text-gray-500"
+                      ? "border-[#084f70] bg-[#084f70] text-white"
+                      : "border-gray-200 hover:border-[#084f70]"
                   }`}
                 >
-                  Choose from available swimming times
-                </p>
-              </button>
-            ))}
+                  <p className="font-bold text-lg">
+                    {option}
+                  </p>
+
+                  <p
+                    className={`text-sm mt-2 ${
+                      location === option
+                        ? "text-blue-100"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    Choose from available
+                    swimming times
+                  </p>
+                </button>
+              )
+            )}
           </div>
         </div>
 
         {location && (
           <>
             {/* DATE */}
+
             <div className="bg-white rounded-2xl p-6 mb-8">
               <h2 className="text-xl font-bold text-[#00102e]">
                 2. Choose your dates
               </h2>
 
               <p className="text-gray-500 mt-2">
-                Choose up to 2 different days for
-                this week's lessons.
+                Choose the days that work
+                best for you. You can select
+                as many lessons as you have
+                remaining, with a maximum of
+                one lesson per day.
               </p>
 
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mt-6">
                 {days.map((day) => {
                   const available =
-                    getSlotsForDay(day).length > 0;
+                    getSlotsForDay(day)
+                      .length > 0;
 
                   const selected =
                     isDateSelected(day);
@@ -434,11 +558,7 @@ function FlexibleScheduleContent() {
                   return (
                     <button
                       key={day.toISOString()}
-                      disabled={
-                        !available ||
-                        (selectedLessons.length >= 2 &&
-                          !selected)
-                      }
+                      disabled={!available}
                       onClick={() =>
                         selectDate(day)
                       }
@@ -451,11 +571,17 @@ function FlexibleScheduleContent() {
                       }`}
                     >
                       <p className="font-semibold">
-                        {format(day, "EEE")}
+                        {format(
+                          day,
+                          "EEE"
+                        )}
                       </p>
 
                       <p className="text-sm mt-1">
-                        {format(day, "MMM d")}
+                        {format(
+                          day,
+                          "MMM d"
+                        )}
                       </p>
 
                       {selected && (
@@ -470,6 +596,7 @@ function FlexibleScheduleContent() {
             </div>
 
             {/* TIME */}
+
             {activeDate && (
               <div className="bg-white rounded-2xl p-6 mb-8">
                 <h2 className="text-xl font-bold text-[#00102e]">
@@ -484,71 +611,85 @@ function FlexibleScheduleContent() {
                 </p>
 
                 <div className="grid md:grid-cols-3 gap-4 mt-6">
-                  {getSlotsForDay(activeDate).map(
-                    (slot) => {
-                      const selected =
-                        isSlotSelected(
-                          activeDate,
-                          slot
-                        );
-
-                      return (
-                        <button
-                          key={slot._id}
-                          onClick={() =>
-                            selectSlot(slot)
-                          }
-                          className={`p-5 rounded-xl border-2 text-left transition ${
-                            selected
-                              ? "bg-[#084f70] border-[#084f70] text-white"
-                              : "border-gray-200 hover:border-[#084f70]"
-                          }`}
-                        >
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <p className="font-bold">
-                                {slot.startTime} –{" "}
-                                {slot.endTime}
-                              </p>
-
-                              <p
-                                className={`text-sm mt-2 ${
-                                  selected
-                                    ? "text-blue-100"
-                                    : "text-gray-500"
-                                }`}
-                              >
-                                {location}
-                              </p>
-                            </div>
-
-                            {selected && (
-                              <span className="text-xl">
-                                ✓
-                              </span>
-                            )}
-                          </div>
-                        </button>
+                  {getSlotsForDay(
+                    activeDate
+                  ).map((slot) => {
+                    const selected =
+                      isSlotSelected(
+                        activeDate,
+                        slot
                       );
-                    }
-                  )}
+
+                    return (
+                      <button
+                        key={slot._id}
+                        onClick={() =>
+                          selectSlot(
+                            slot
+                          )
+                        }
+                        className={`p-5 rounded-xl border-2 text-left transition ${
+                          selected
+                            ? "bg-[#084f70] border-[#084f70] text-white"
+                            : "border-gray-200 hover:border-[#084f70]"
+                        }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <p className="font-bold">
+                              {
+                                slot.startTime
+                              }{" "}
+                              –{" "}
+                              {
+                                slot.endTime
+                              }
+                            </p>
+
+                            <p
+                              className={`text-sm mt-2 ${
+                                selected
+                                  ? "text-blue-100"
+                                  : "text-gray-500"
+                              }`}
+                            >
+                              {location}
+                            </p>
+                          </div>
+
+                          {selected && (
+                            <span className="text-xl">
+                              ✓
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* SELECTED LESSONS */}
+
             <div className="bg-white rounded-2xl p-6 mb-8">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center gap-4">
                 <h2 className="text-xl font-bold text-[#00102e]">
                   4. Your selected lessons
                 </h2>
 
-                <span className="text-sm font-semibold text-gray-500">
-                  {selectedLessons.length}/2
+                <span className="text-sm font-semibold text-gray-500 whitespace-nowrap">
+                  {selectedLessons.length}{" "}
+                  selected
+                  {" • "}
+                  {student?.lessonsRemaining ??
+                    0}{" "}
+                  remaining
                 </span>
               </div>
 
-              {selectedLessons.length === 0 ? (
+              {selectedLessons.length ===
+              0 ? (
                 <p className="text-gray-500 mt-4">
                   No lessons selected yet.
                 </p>
@@ -561,56 +702,79 @@ function FlexibleScheduleContent() {
                         a.date.getTime() -
                         b.date.getTime()
                     )
-                    .map((lesson, index) => (
-                      <div
-                        key={`${lesson.slot._id}-${lesson.date.toISOString()}`}
-                        className="flex items-center justify-between bg-gray-100 rounded-xl p-4"
-                      >
-                        <div>
-                          <p className="font-semibold text-[#00102e]">
-                            {format(
-                              lesson.date,
-                              "EEEE, MMMM d"
-                            )}
-                          </p>
-
-                          <p className="text-sm text-gray-500 mt-1">
-                            {lesson.slot.startTime} –{" "}
-                            {lesson.slot.endTime}
-                            {" • "}
-                            {location}
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={() =>
-                            removeLesson(index)
-                          }
-                          className="text-red-500 hover:text-red-700 font-semibold"
+                    .map(
+                      (
+                        lesson,
+                        index
+                      ) => (
+                        <div
+                          key={`${lesson.slot._id}-${lesson.date.toISOString()}`}
+                          className="flex items-center justify-between bg-gray-100 rounded-xl p-4 gap-4"
                         >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
+                          <div>
+                            <p className="font-semibold text-[#00102e]">
+                              {format(
+                                lesson.date,
+                                "EEEE, MMMM d"
+                              )}
+                            </p>
+
+                            <p className="text-sm text-gray-500 mt-1">
+                              {
+                                lesson
+                                  .slot
+                                  .startTime
+                              }{" "}
+                              –{" "}
+                              {
+                                lesson
+                                  .slot
+                                  .endTime
+                              }
+                              {" • "}
+                              {location}
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() =>
+                              removeLesson(
+                                index
+                              )
+                            }
+                            className="text-red-500 hover:text-red-700 font-semibold"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )
+                    )}
                 </div>
               )}
             </div>
 
             {/* RECOMMENDATION */}
+
             <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-8">
               <p className="font-semibold text-[#084f70]">
-                💡 Recommended: 2 lessons per week
+                💡 Recommended: 2 lessons
+                per week
               </p>
 
               <p className="text-sm text-gray-600 mt-1">
-                Twice-weekly lessons are recommended for
-                consistency and progress. Flexible
-                scheduling lets you choose different days
-                each week.
+                Twice-weekly lessons are
+                recommended for consistency
+                and steady progress. This is
+                only a recommendation — you
+                can request more or fewer
+                lessons based on your
+                availability and remaining
+                package.
               </p>
             </div>
 
             {/* MESSAGE */}
+
             {message && (
               <p className="text-center text-red-500 mt-5 mb-5">
                 {message}
@@ -618,18 +782,21 @@ function FlexibleScheduleContent() {
             )}
 
             {/* SUBMIT */}
+
             <button
               onClick={submitRequests}
               disabled={
                 saving ||
-                selectedLessons.length < 1
+                selectedLessons.length <
+                  1
               }
               className="w-full bg-[#084f70] hover:bg-[#04344b] disabled:bg-gray-400 text-white py-4 rounded-xl font-semibold text-lg transition"
             >
               {saving
                 ? "Submitting Requests..."
                 : `Request ${
-                    selectedLessons.length === 1
+                    selectedLessons.length ===
+                    1
                       ? "Lesson"
                       : "Lessons"
                   } →`}

@@ -4,17 +4,30 @@ import Student from "@/lib/models/Student";
 import Timeslot from "@/lib/models/Timeslot";
 import Booking from "@/lib/models/Booking";
 
-export async function POST(req: Request) {
+interface RouteParams {
+  params: Promise<{
+    id: string;
+  }>;
+}
+
+export async function POST(
+  req: Request,
+  { params }: RouteParams
+) {
   try {
+    await connectToDB();
+
+    const { id } = await params;
+
     const {
       studentId,
       location,
       requests,
     } = await req.json();
 
-    // -----------------------------
+    // ---------------------------------
     // 1. BASIC VALIDATION
-    // -----------------------------
+    // ---------------------------------
 
     if (
       !studentId ||
@@ -31,22 +44,47 @@ export async function POST(req: Request) {
       );
     }
 
-    // Flexible scheduling allows
-    // a maximum of 2 lessons.
-    if (requests.length < 1 || requests.length > 2) {
+    // URL student ID and body student ID
+    // must refer to the same student.
+    if (id !== studentId.toString()) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "You can request between 1 and 2 flexible lessons.",
+            "Student information does not match the request.",
         },
         { status: 400 }
       );
     }
 
-    // -----------------------------
-    // 2. VALID LOCATION
-    // -----------------------------
+    // ---------------------------------
+    // 2. AT LEAST ONE LESSON
+    // ---------------------------------
+    //
+    // There is NO maximum number of flexible
+    // lessons here.
+    //
+    // Students can request as many lessons
+    // as they have remaining.
+    //
+    // The recommended frequency of 2 lessons
+    // per week is a recommendation only.
+    // ---------------------------------
+
+    if (requests.length < 1) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Please select at least one lesson.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // ---------------------------------
+    // 3. VALID LOCATION
+    // ---------------------------------
 
     const validLocations = [
       "Godaif Village",
@@ -63,13 +101,12 @@ export async function POST(req: Request) {
       );
     }
 
-    await connectToDB();
+    // ---------------------------------
+    // 4. FIND STUDENT
+    // ---------------------------------
 
-    // -----------------------------
-    // 3. FIND STUDENT
-    // -----------------------------
-
-    const student = await Student.findById(studentId);
+    const student =
+      await Student.findById(studentId);
 
     if (!student) {
       return NextResponse.json(
@@ -81,9 +118,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // -----------------------------
-    // 4. CHECK LESSONS REMAINING
-    // -----------------------------
+    // ---------------------------------
+    // 5. CHECK LESSONS
+    // ---------------------------------
 
     if (student.lessonsRemaining <= 0) {
       return NextResponse.json(
@@ -96,6 +133,8 @@ export async function POST(req: Request) {
       );
     }
 
+    // Students can request multiple flexible
+    // lessons, but cannot exceed their package.
     if (
       requests.length >
       student.lessonsRemaining
@@ -103,7 +142,9 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: `You only have ${student.lessonsRemaining} lesson${
+          error: `You only have ${
+            student.lessonsRemaining
+          } lesson${
             student.lessonsRemaining === 1
               ? ""
               : "s"
@@ -113,12 +154,15 @@ export async function POST(req: Request) {
       );
     }
 
-    // -----------------------------
-    // 5. CHECK REQUEST STRUCTURE
-    // -----------------------------
+    // ---------------------------------
+    // 6. VALIDATE REQUEST STRUCTURE
+    // ---------------------------------
 
     for (const request of requests) {
-      if (!request.date || !request.timeslotId) {
+      if (
+        !request.date ||
+        !request.timeslotId
+      ) {
         return NextResponse.json(
           {
             success: false,
@@ -130,18 +174,20 @@ export async function POST(req: Request) {
       }
     }
 
-    // -----------------------------
-    // 6. PREVENT DUPLICATE REQUESTS
-    // -----------------------------
+    // ---------------------------------
+    // 7. PREVENT DUPLICATE TIMESLOTS
+    // ---------------------------------
 
-    const timeslotIds = requests.map(
-      (request: { timeslotId: string }) =>
-        request.timeslotId.toString()
-    );
+    const timeslotIds =
+      requests.map(
+        (request: {
+          timeslotId: string;
+        }) =>
+          request.timeslotId.toString()
+      );
 
-    const uniqueTimeslotIds = new Set(
-      timeslotIds
-    );
+    const uniqueTimeslotIds =
+      new Set(timeslotIds);
 
     if (
       uniqueTimeslotIds.size !==
@@ -157,41 +203,75 @@ export async function POST(req: Request) {
       );
     }
 
-    // -----------------------------
-    // 7. ONLY ONE LESSON PER DATE
-    // -----------------------------
+    // ---------------------------------
+    // 8. ONE LESSON PER DATE
+    // ---------------------------------
+    //
+    // Students may book many lessons,
+    // but only one lesson on any given date.
+    // ---------------------------------
 
     const dates = requests.map(
-      (request: { date: string }) =>
-        request.date
+      (request: {
+        date: string;
+      }) => request.date
     );
 
-    const uniqueDates = new Set(dates);
+    const uniqueDates =
+      new Set(dates);
 
-    if (uniqueDates.size !== dates.length) {
+    if (
+      uniqueDates.size !==
+      dates.length
+    ) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Please choose different days for your flexible lessons.",
+            "Please choose different days for your flexible lessons. Only one lesson can be booked per day.",
         },
         { status: 400 }
       );
     }
 
-    // -----------------------------
-    // 8. FIND TIMESLOTS
-    // -----------------------------
+    // ---------------------------------
+    // 9. FIND SELECTED TIMESLOTS
+    // ---------------------------------
 
-    const slots = await Timeslot.find({
-      _id: {
-        $in: timeslotIds,
-      },
-      location,
-      isAvailable: true,
-    });
+    const slotsById =
+      await Timeslot.find({
+        _id: {
+          $in: timeslotIds,
+        },
+      });
 
-    if (slots.length !== requests.length) {
+    const slots = slotsById.filter(
+      (slot) =>
+        slot.location === location &&
+        slot.isAvailable === true
+    );
+
+    console.log(
+      "TIMESLOT VALIDATION:",
+      {
+        requested: timeslotIds,
+        location,
+        foundById: slotsById.map(
+          (slot) => ({
+            id: slot._id.toString(),
+            location: slot.location,
+            isAvailable:
+              slot.isAvailable,
+          })
+        ),
+        finalCount: slots.length,
+      }
+    );
+
+    if (
+      slots.length !==
+      requests.length
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -202,10 +282,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // -----------------------------
-    // 9. VALIDATE EACH DATE
-    //    AGAINST ITS TIMESLOT
-    // -----------------------------
+    // ---------------------------------
+    // 10. VALIDATE EACH DATE
+    // ---------------------------------
 
     for (const request of requests) {
       const slot = slots.find(
@@ -226,13 +305,16 @@ export async function POST(req: Request) {
       }
 
       const requestedDate =
-        new Date(`${request.date}T00:00:00`);
+        new Date(
+          `${request.date}T00:00:00`
+        );
 
       const requestedDay =
         requestedDate.getDay();
 
       if (
-        requestedDay !== slot.dayOfWeek
+        requestedDay !==
+        slot.dayOfWeek
       ) {
         return NextResponse.json(
           {
@@ -245,21 +327,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // -----------------------------
-    // 10. CREATE FLEXIBLE BOOKINGS
-    // -----------------------------
-    //
-    // IMPORTANT:
-    //
-    // These are ONE-OFF bookings.
-    //
-    // They do NOT recur.
-    //
-    // They start as pending because
-    // admin approval is required.
-    //
-    // They do NOT deduct lessons.
-    // -----------------------------
+    // ---------------------------------
+    // 11. CREATE BOOKINGS
+    // ---------------------------------
 
     const bookings = [];
 
@@ -270,9 +340,7 @@ export async function POST(req: Request) {
           request.timeslotId.toString()
       );
 
-      if (!slot) {
-        continue;
-      }
+      if (!slot) continue;
 
       const booking =
         await Booking.create({
@@ -281,10 +349,11 @@ export async function POST(req: Request) {
           timeslot: slot._id,
 
           name: student.fullName,
+
           email: student.email,
+
           phone: student.phone,
 
-          // Specific date for flexible booking
           date: request.date,
 
           dayOfWeek:
@@ -296,7 +365,8 @@ export async function POST(req: Request) {
           endTime:
             slot.endTime,
 
-          location: slot.location,
+          location:
+            slot.location,
 
           package:
             student.package,
@@ -307,29 +377,31 @@ export async function POST(req: Request) {
           paymentStatus:
             "paid",
 
-          // Admin must approve
+          // Admin approval required.
           bookingStatus:
             "pending",
 
-          // Class has not happened
+          // Class has not happened yet.
           classStatus:
             "scheduled",
 
-          // No lesson counted yet
+          // No lesson deducted.
           countedAsLesson:
             false,
 
           skillFocus: "",
+
           coachNotes: "",
+
           nextClassFocus: "",
         });
 
       bookings.push(booking);
     }
 
-    // -----------------------------
-    // 11. RESPONSE
-    // -----------------------------
+    // ---------------------------------
+    // 12. RESPONSE
+    // ---------------------------------
 
     return NextResponse.json(
       {
@@ -338,7 +410,7 @@ export async function POST(req: Request) {
         message:
           bookings.length === 1
             ? "Your flexible lesson request has been submitted for approval."
-            : "Your flexible lesson requests have been submitted for approval.",
+            : `${bookings.length} flexible lesson requests have been submitted for approval.`,
 
         bookings,
       },
