@@ -78,6 +78,23 @@ const ClassOccurrenceSchema = new Schema(
     },
 
     // ---------------------------------
+    // CLASS PLAN
+    // ---------------------------------
+    // This stores the exact curriculum
+    // plan that was assigned to this class.
+    //
+    // It is optional because older
+    // ClassOccurrence records were created
+    // before the curriculum snapshot system.
+
+    classPlanSnapshot: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ClassPlanSnapshot",
+      required: false,
+      default: null,
+    },
+
+    // ---------------------------------
     // CLASS STATUS
     // ---------------------------------
 
@@ -181,6 +198,14 @@ ClassOccurrenceSchema.index({
   date: 1,
   status: 1,
 });
+
+ClassOccurrenceSchema.index({
+  classPlanSnapshot: 1,
+});
+
+// ---------------------------------
+// MODEL
+// ---------------------------------
 
 const ClassOccurrence =
   models.ClassOccurrence ||
