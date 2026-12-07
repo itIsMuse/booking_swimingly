@@ -2,7 +2,7 @@
 import path from "path";
 import dotenv from "dotenv";
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
-console.log("Loaded MONGODB_URI:", process.env.MONGODB_URI);
+
 
 import mongoose from "mongoose";
 

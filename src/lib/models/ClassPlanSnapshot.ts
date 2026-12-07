@@ -1,4 +1,13 @@
+
 import mongoose, { Schema, models, model, Model } from "mongoose";
+
+export interface IClassPlanSnapshotSkill {
+  skillKey: string;
+  name: string;
+  description?: string;
+  coachingCues: string[];
+  achievementStandard: string[];
+}
 
 export interface IClassPlanSnapshotDrill {
   skillKey: string;
@@ -14,6 +23,7 @@ export interface IClassPlanSnapshotDrill {
   coachingCues: string[];
   progressionGoal?: string;
   achievementCriteria: string[];
+  notes?: string;
 }
 
 export interface IClassPlanSnapshot {
@@ -31,6 +41,7 @@ export interface IClassPlanSnapshot {
   revisionSkillKeys: string[];
   newSkillKeys: string[];
 
+  skills: IClassPlanSnapshotSkill[];
   drills: IClassPlanSnapshotDrill[];
 
   expectedOutcome: string[];
@@ -41,6 +52,32 @@ export interface IClassPlanSnapshot {
   updatedAt?: Date;
 }
 
+const SkillSchema = new Schema<IClassPlanSnapshotSkill>(
+  {
+    skillKey: {
+      type: String,
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+    },
+    description: {
+      type: String,
+      default: "",
+    },
+    coachingCues: {
+      type: [String],
+      default: [],
+    },
+    achievementStandard: {
+      type: [String],
+      default: [],
+    },
+  },
+  { _id: false }
+);
+
 const EquipmentSchema = new Schema(
   {
     name: {
@@ -48,13 +85,11 @@ const EquipmentSchema = new Schema(
       required: true,
       trim: true,
     },
-
     placement: {
       type: String,
       default: "",
       trim: true,
     },
-
     purpose: {
       type: String,
       default: "",
@@ -70,45 +105,41 @@ const DrillSchema = new Schema<IClassPlanSnapshotDrill>(
       type: String,
       required: true,
     },
-
     drillKey: {
       type: String,
       required: true,
     },
-
     order: {
       type: Number,
       required: true,
     },
-
     name: {
       type: String,
       required: true,
     },
-
     instructions: {
       type: String,
       required: true,
     },
-
     equipment: {
       type: [EquipmentSchema],
       default: [],
     },
-
     coachingCues: {
       type: [String],
       default: [],
     },
-
     progressionGoal: {
       type: String,
       default: "",
     },
-
     achievementCriteria: {
       type: [String],
       default: [],
+    },
+    notes: {
+      type: String,
+      default: "",
     },
   },
   { _id: false }
@@ -122,66 +153,58 @@ const ClassPlanSnapshotSchema =
         ref: "Curriculum",
         required: true,
       },
-
       curriculumVersion: {
         type: Schema.Types.ObjectId,
         ref: "CurriculumVersion",
         required: true,
       },
-
       curriculumVersionNumber: {
         type: Number,
         required: true,
       },
-
       student: {
         type: Schema.Types.ObjectId,
         ref: "Student",
         required: true,
       },
-
       booking: {
         type: Schema.Types.ObjectId,
         ref: "Booking",
         default: null,
       },
-
       classNumber: {
         type: Number,
         required: true,
         min: 1,
       },
-
       title: {
         type: String,
         required: true,
       },
-
       objective: {
         type: String,
         required: true,
       },
-
       revisionSkillKeys: {
         type: [String],
         default: [],
       },
-
       newSkillKeys: {
         type: [String],
         default: [],
       },
-
+      skills: {
+        type: [SkillSchema],
+        default: [],
+      },
       drills: {
         type: [DrillSchema],
         default: [],
       },
-
       expectedOutcome: {
         type: [String],
         default: [],
       },
-
       coachOverrides: {
         type: String,
         default: "",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import Student from "@/lib/models/Student";
 import ClassOccurrence from "@/lib/models/ClassOccurrence";
+import Booking from "@/lib/models/Booking";
 
 interface RouteParams {
   params: Promise<{
@@ -67,25 +68,50 @@ export async function PATCH(
     }
 
     // ---------------------------------
-    // 4. MISSED
+    // 4. FIND BOOKING
+    // ---------------------------------
+
+    const booking =
+      await Booking.findById(occurrence.booking);
+
+    if (!booking) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "The booking associated with this class could not be found.",
+        },
+        { status: 404 }
+      );
+    }
+
+    // ---------------------------------
+    // 5. MISSED
     // ---------------------------------
 
     if (action === "missed") {
       occurrence.status = "missed";
       occurrence.countedAsLesson = false;
 
-      await occurrence.save();
+      booking.classStatus = "missed";
+      booking.countedAsLesson = false;
+
+      await Promise.all([
+        occurrence.save(),
+        booking.save(),
+      ]);
 
       return NextResponse.json({
         success: true,
         message:
           "Class marked as missed. No lesson was deducted.",
         occurrence,
+        booking,
       });
     }
 
     // ---------------------------------
-    // 5. FIND STUDENT
+    // 6. FIND STUDENT
     // ---------------------------------
 
     const student =
@@ -104,7 +130,7 @@ export async function PATCH(
     }
 
     // ---------------------------------
-    // 6. CHECK REMAINING LESSONS
+    // 7. CHECK REMAINING LESSONS
     // ---------------------------------
 
     if (student.lessonsRemaining <= 0) {
@@ -119,23 +145,34 @@ export async function PATCH(
     }
 
     // ---------------------------------
-    // 7. MARK AS HELD
+    // 8. MARK CLASS AS HELD
     // ---------------------------------
 
     occurrence.status = "held";
     occurrence.countedAsLesson = true;
 
+    booking.classStatus = "held";
+    booking.countedAsLesson = true;
+
     // ---------------------------------
-    // 8. DEDUCT ONE LESSON
+    // 9. UPDATE STUDENT LESSON COUNT
     // ---------------------------------
 
     student.lessonsRemaining -= 1;
-
-    await occurrence.save();
-    await student.save();
+    student.lessonsCompleted += 1;
 
     // ---------------------------------
-    // 9. RESPONSE
+    // 10. SAVE EVERYTHING
+    // ---------------------------------
+
+    await Promise.all([
+      occurrence.save(),
+      booking.save(),
+      student.save(),
+    ]);
+
+    // ---------------------------------
+    // 11. RESPONSE
     // ---------------------------------
 
     return NextResponse.json({
@@ -143,6 +180,9 @@ export async function PATCH(
       message:
         "Class marked as held and one lesson deducted.",
       occurrence,
+      booking,
+      lessonsCompleted:
+        student.lessonsCompleted,
       lessonsRemaining:
         student.lessonsRemaining,
     });

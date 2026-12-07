@@ -1,5 +1,7 @@
 import mongoose, { Schema, models } from "mongoose";
 
+import "./ClassPlanSnapshot";
+
 const ClassOccurrenceSchema = new Schema(
   {
     // ---------------------------------

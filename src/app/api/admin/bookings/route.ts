@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import Booking from "@/lib/models/Booking";
+import "@/lib/models/Student";
+import "@/lib/models/Timeslot";
 
 export async function GET() {
   try {

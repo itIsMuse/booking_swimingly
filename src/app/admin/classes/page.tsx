@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 interface Student {
   _id: string;
@@ -9,56 +8,51 @@ interface Student {
   email: string;
   phone: string;
   package: number;
+  lessonsCompleted: number;
   lessonsRemaining: number;
+  scheduleType?: "fixed" | "flexible" | null;
+  preferredLocation?: string;
+  status: "active" | "inactive";
 }
 
-interface Timeslot {
-  dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  location: string;
-}
-
-interface ClassBooking {
+interface UpcomingClass {
   _id: string;
 
   student: Student;
 
-  timeslot?: Timeslot;
-
-  name: string;
-  email: string;
-  phone: string;
-
   date: string;
-
-  dayOfWeek?: number;
+  dayOfWeek: number;
 
   startTime: string;
   endTime: string;
 
   location: string;
 
-  package: number;
+  locationType:
+    | "swimingly_pool"
+    | "private_pool";
 
-  scheduleType: "fixed" | "flexible";
+  locationAddress?: string;
 
-  paymentStatus: "pending" | "paid";
+  status: "scheduled";
 
-  bookingStatus:
-    | "pending"
-    | "confirmed"
-    | "rejected"
-    | "cancelled";
+  booking?: {
+    scheduleType: "fixed" | "flexible";
+    bookingStatus: string;
+    location: string;
+    locationType: string;
+    locationAddress?: string;
+  };
 
-  classStatus:
-    | "scheduled"
-    | "held"
-    | "missed";
+  coach?: {
+    fullName: string;
+    email: string;
+    phone: string;
+  };
+}
 
-  countedAsLesson: boolean;
-
-  createdAt: string;
+interface WorkspaceData {
+  student: Student;
 }
 
 const DAYS = [
@@ -71,240 +65,240 @@ const DAYS = [
   "Saturday",
 ];
 
-export default function AdminClassesPage() {
-  const router = useRouter();
+function formatTime(time: string) {
+  if (!time) return "—";
 
+  const [hour, minute] = time.split(":");
+
+  const date = new Date();
+
+  date.setHours(
+    Number(hour),
+    Number(minute)
+  );
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatDate(date: string) {
+  if (!date) return "—";
+
+  return new Date(
+    `${date}T00:00:00`
+  ).toLocaleDateString("en-NG", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatShortDate(date: string) {
+  if (!date) return "—";
+
+  return new Date(
+    `${date}T00:00:00`
+  ).toLocaleDateString("en-NG", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function getTodayName() {
+  return DAYS[new Date().getDay()];
+}
+
+function isToday(date: string) {
+  if (!date) return false;
+
+  const today = new Date();
+
+  const target = new Date(
+    `${date}T00:00:00`
+  );
+
+  return (
+    today.toDateString() ===
+    target.toDateString()
+  );
+}
+
+function isPast(date: string) {
+  if (!date) return false;
+
+  const today = new Date();
+
+  today.setHours(0, 0, 0, 0);
+
+  const target = new Date(
+    `${date}T00:00:00`
+  );
+
+  return target < today;
+}
+
+export default function AdminClassesPage() {
   const [classes, setClasses] =
-    useState<ClassBooking[]>([]);
+    useState<UpcomingClass[]>([]);
+
+  const [students, setStudents] =
+    useState<Student[]>([]);
+
+  const [search, setSearch] =
+    useState("");
 
   const [loading, setLoading] =
     useState(true);
 
-  const [processingId, setProcessingId] =
-    useState<string | null>(null);
-
   const [message, setMessage] =
     useState("");
 
-  const [filter, setFilter] = useState<
-    "all" | "today" | "upcoming"
-  >("all");
+  // =====================================================
+  // LOAD COACH DASHBOARD
+  // =====================================================
 
   useEffect(() => {
-    loadClasses();
+    loadDashboard();
   }, []);
 
-  // =========================================
-  // LOAD CLASSES
-  // =========================================
+ async function loadDashboard() {
+  try {
+    setLoading(true);
+    setMessage("");
 
-  async function loadClasses() {
+    // ============================================
+    // LOAD CLASSES
+    // ============================================
+
+    const classesRes = await fetch(
+      "/api/admin/classes"
+    );
+
+    const classesText = await classesRes.text();
+
+    console.log(
+      "ADMIN CLASSES STATUS:",
+      classesRes.status
+    );
+
+    console.log(
+      "ADMIN CLASSES RESPONSE:",
+      classesText
+    );
+
+    let classesData;
+
     try {
-      setLoading(true);
-      setMessage("");
-
-      const res = await fetch(
-        "/api/admin/classes"
+      classesData = JSON.parse(classesText);
+    } catch {
+      throw new Error(
+        `The /api/admin/classes endpoint returned HTML instead of JSON. Status: ${classesRes.status}`
       );
+    }
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(
-          data.error ||
-            "Failed to load classes."
-        );
-      }
-
-      setClasses(data.bookings || []);
-    } catch (error: any) {
-      console.error(error);
-
-      setMessage(
-        error.message ||
+    if (!classesRes.ok) {
+      throw new Error(
+        classesData.error ||
           "Failed to load classes."
       );
-    } finally {
-      setLoading(false);
     }
-  }
 
-  // =========================================
-  // MARK CLASS
-  // =========================================
+    setClasses(
+      classesData.occurrences ||
+        classesData.classes ||
+        []
+    );
 
-  async function updateClassStatus(
-    bookingId: string,
-    action: "held" | "missed"
-  ) {
+    // ============================================
+    // LOAD STUDENTS
+    // ============================================
+
+    const studentsRes = await fetch(
+      "/api/admin/coach-workspace"
+    );
+
+    const studentsText =
+      await studentsRes.text();
+
+    console.log(
+      "COACH WORKSPACE STATUS:",
+      studentsRes.status
+    );
+
+    console.log(
+      "COACH WORKSPACE RESPONSE:",
+      studentsText
+    );
+
+    let studentsData;
+
     try {
-      setProcessingId(bookingId);
-      setMessage("");
-
-      const res = await fetch(
-        `/api/admin/classes/${bookingId}`,
-        {
-          method: "PATCH",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify({
-            action,
-          }),
-        }
+      studentsData =
+        JSON.parse(studentsText);
+    } catch {
+      throw new Error(
+        `The /api/admin/coach-workspace endpoint returned HTML instead of JSON. Status: ${studentsRes.status}`
       );
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(
-          data.error ||
-            "Failed to update class."
-        );
-      }
-
-      setClasses((current) =>
-        current.map((item) =>
-          item._id === bookingId
-            ? {
-                ...item,
-                classStatus: action,
-                countedAsLesson:
-                  action === "held",
-              }
-            : item
-        )
-      );
-
-      setMessage(
-        action === "held"
-          ? "Class marked as held. One lesson has been counted."
-          : "Class marked as missed. No lesson was deducted."
-      );
-    } catch (error: any) {
-      console.error(error);
-
-      setMessage(
-        error.message ||
-          "Failed to update class."
-      );
-    } finally {
-      setProcessingId(null);
     }
+
+    if (!studentsRes.ok) {
+      throw new Error(
+        studentsData.error ||
+          "Failed to load students."
+      );
+    }
+
+    setStudents(
+      studentsData.students || []
+    );
+  } catch (error: any) {
+    console.error(
+      "COACH DASHBOARD ERROR:",
+      error
+    );
+
+    setMessage(
+      error.message ||
+        "Failed to load coach dashboard."
+    );
+  } finally {
+    setLoading(false);
   }
+}
+  // =====================================================
+  // TODAY
+  // =====================================================
 
-  // =========================================
-  // DATE HELPERS
-  // =========================================
+  const todayClasses = useMemo(() => {
+    return classes
+      .filter((classItem) =>
+        isToday(classItem.date)
+      )
+      .sort((a, b) => {
+        return (
+          a.startTime.localeCompare(
+            b.startTime
+          )
+        );
+      });
+  }, [classes]);
 
-  function formatDate(date: string) {
-    if (!date) return "—";
+  // =====================================================
+  // UPCOMING
+  // =====================================================
 
-    const parsed = new Date(
-      `${date}T00:00:00`
-    );
-
-    return parsed.toLocaleDateString(
-      "en-NG",
-      {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }
-    );
-  }
-
-  function formatShortDate(date: string) {
-    if (!date) return "—";
-
-    const parsed = new Date(
-      `${date}T00:00:00`
-    );
-
-    return parsed.toLocaleDateString(
-      "en-NG",
-      {
-        month: "short",
-        day: "numeric",
-      }
-    );
-  }
-
-  function formatTime(time: string) {
-    if (!time) return "—";
-
-    const [hour, minute] =
-      time.split(":");
-
-    const date = new Date();
-
-    date.setHours(
-      Number(hour),
-      Number(minute)
-    );
-
-    return date.toLocaleTimeString(
-      "en-US",
-      {
-        hour: "numeric",
-        minute: "2-digit",
-      }
-    );
-  }
-
-  function isToday(date: string) {
-    const today = new Date();
-
-    const target = new Date(
-      `${date}T00:00:00`
-    );
-
-    return (
-      today.toDateString() ===
-      target.toDateString()
-    );
-  }
-
-  function isUpcoming(date: string) {
-    const today = new Date();
-
-    today.setHours(0, 0, 0, 0);
-
-    const target = new Date(
-      `${date}T00:00:00`
-    );
-
-    return target >= today;
-  }
-
-  // =========================================
-  // FILTER
-  // =========================================
-
-  const filteredClasses =
-    classes.filter((item) => {
-      if (filter === "today") {
-        return isToday(item.date);
-      }
-
-      if (filter === "upcoming") {
-        return isUpcoming(item.date);
-      }
-
-      return true;
-    });
-
-  // =========================================
-  // SORT
-  // =========================================
-
-  const sortedClasses =
-    [...filteredClasses].sort(
-      (a, b) => {
+  const upcomingClasses = useMemo(() => {
+    return classes
+      .filter(
+        (classItem) =>
+          !isToday(classItem.date) &&
+          !isPast(classItem.date)
+      )
+      .sort((a, b) => {
         const first = new Date(
           `${a.date}T${a.startTime}`
         ).getTime();
@@ -314,39 +308,57 @@ export default function AdminClassesPage() {
         ).getTime();
 
         return first - second;
-      }
-    );
+      })
+      .slice(0, 10);
+  }, [classes]);
 
-  // =========================================
-  // COUNTS
-  // =========================================
+  // =====================================================
+  // SEARCH STUDENTS
+  // =====================================================
 
-  const todayCount = classes.filter(
-    (item) => isToday(item.date)
-  ).length;
+  const filteredStudents = useMemo(() => {
+    const query =
+      search.trim().toLowerCase();
 
-  const upcomingCount = classes.filter(
-    (item) =>
-      isUpcoming(item.date)
-  ).length;
+    if (!query) {
+      return students.slice(0, 8);
+    }
 
-  const scheduledCount =
-    classes.filter(
-      (item) =>
-        item.classStatus ===
-        "scheduled"
+    return students
+      .filter((student) => {
+        return (
+          student.fullName
+            .toLowerCase()
+            .includes(query) ||
+          student.email
+            .toLowerCase()
+            .includes(query) ||
+          student.phone
+            .toLowerCase()
+            .includes(query)
+        );
+      })
+      .slice(0, 10);
+  }, [students, search]);
+
+  // =====================================================
+  // STATS
+  // =====================================================
+
+  const totalToday = todayClasses.length;
+
+  const totalUpcoming =
+    upcomingClasses.length;
+
+  const studentsWithRemainingLessons =
+    students.filter(
+      (student) =>
+        student.lessonsRemaining > 0
     ).length;
 
-  const heldCount =
-    classes.filter(
-      (item) =>
-        item.classStatus ===
-        "held"
-    ).length;
-
-  // =========================================
+  // =====================================================
   // LOADING
-  // =========================================
+  // =====================================================
 
   if (loading) {
     return (
@@ -358,11 +370,11 @@ export default function AdminClassesPage() {
           </div>
 
           <h1 className="text-2xl font-bold text-white">
-            Swimingly Admin
+            Swimingly Coach Dashboard
           </h1>
 
           <p className="text-blue-200 mt-2">
-            Loading classes...
+            Loading today's classes...
           </p>
 
         </div>
@@ -370,53 +382,57 @@ export default function AdminClassesPage() {
     );
   }
 
-  // =========================================
+  // =====================================================
   // PAGE
-  // =========================================
+  // =====================================================
 
   return (
     <main className="min-h-screen bg-[#00102e] px-5 py-8 md:py-12">
 
       <div className="max-w-7xl mx-auto">
 
-        {/* ================================= */}
+        {/* ================================================= */}
         {/* HEADER */}
-        {/* ================================= */}
+        {/* ================================================= */}
 
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-8">
+        <header className="mb-8">
 
-          <div>
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5">
 
-            <p className="text-blue-300 font-semibold tracking-[0.15em] text-sm uppercase">
-              Swimingly Admin
-            </p>
+            <div>
 
-            <h1 className="text-3xl md:text-5xl font-bold text-white mt-2">
-              Classes
-            </h1>
+              <p className="text-blue-300 font-semibold tracking-[0.15em] text-sm uppercase">
+                Swimingly
+              </p>
 
-            <p className="text-gray-300 mt-3">
-              Manage scheduled classes and
-              record what happened.
-            </p>
+              <h1 className="text-3xl md:text-5xl font-bold text-white mt-2">
+                Coach Dashboard
+              </h1>
+
+              <p className="text-gray-300 mt-3">
+                {getTodayName()} — here's what you
+                have to teach today.
+              </p>
+
+            </div>
+
+            <button
+              onClick={loadDashboard}
+              className="self-start border border-white/20 bg-white/10 hover:bg-white/15 text-white px-5 py-3 rounded-xl font-semibold transition"
+            >
+              ↻ Refresh
+            </button>
 
           </div>
 
-          <button
-            onClick={loadClasses}
-            className="self-start border border-white/20 bg-white/10 hover:bg-white/15 text-white px-5 py-3 rounded-xl font-semibold transition"
-          >
-            ↻ Refresh
-          </button>
+        </header>
 
-        </div>
-
-        {/* ================================= */}
+        {/* ================================================= */}
         {/* MESSAGE */}
-        {/* ================================= */}
+        {/* ================================================= */}
 
         {message && (
-          <div className="bg-white rounded-2xl p-4 mb-6 shadow-sm">
+          <div className="bg-white rounded-2xl p-4 mb-6">
 
             <p className="text-[#084f70] font-medium">
               {message}
@@ -425,11 +441,11 @@ export default function AdminClassesPage() {
           </div>
         )}
 
-        {/* ================================= */}
+        {/* ================================================= */}
         {/* SUMMARY */}
-        {/* ================================= */}
+        {/* ================================================= */}
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
 
           <div className="bg-white rounded-2xl p-5 shadow-xl">
 
@@ -438,7 +454,7 @@ export default function AdminClassesPage() {
             </p>
 
             <p className="text-3xl font-bold text-[#00102e] mt-1">
-              {todayCount}
+              {totalToday}
             </p>
 
           </div>
@@ -450,7 +466,7 @@ export default function AdminClassesPage() {
             </p>
 
             <p className="text-3xl font-bold text-[#084f70] mt-1">
-              {upcomingCount}
+              {totalUpcoming}
             </p>
 
           </div>
@@ -458,434 +474,367 @@ export default function AdminClassesPage() {
           <div className="bg-white rounded-2xl p-5 shadow-xl">
 
             <p className="text-sm text-gray-500">
-              Scheduled
-            </p>
-
-            <p className="text-3xl font-bold text-yellow-600 mt-1">
-              {scheduledCount}
-            </p>
-
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 shadow-xl">
-
-            <p className="text-sm text-gray-500">
-              Held
+              Active Students
             </p>
 
             <p className="text-3xl font-bold text-green-600 mt-1">
-              {heldCount}
+              {studentsWithRemainingLessons}
             </p>
 
           </div>
 
         </div>
 
-        {/* ================================= */}
-        {/* MAIN CARD */}
-        {/* ================================= */}
+        {/* ================================================= */}
+        {/* TODAY'S CLASSES */}
+        {/* ================================================= */}
 
-        <section className="bg-white rounded-[28px] overflow-hidden shadow-xl">
-
-          {/* HEADER */}
+        <section className="bg-white rounded-[28px] shadow-xl overflow-hidden mb-6">
 
           <div className="p-6 md:p-8 border-b border-gray-100">
 
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <p className="text-sm font-semibold text-[#084f70] uppercase tracking-wide">
+              Today
+            </p>
 
-              <div>
+            <h2 className="text-2xl md:text-3xl font-bold text-[#00102e] mt-1">
+              Today's Classes
+            </h2>
 
-                <p className="text-sm font-semibold text-[#084f70] uppercase tracking-wide">
-                  Class Management
-                </p>
-
-                <h2 className="text-2xl md:text-3xl font-bold text-[#00102e] mt-1">
-                  Scheduled Classes
-                </h2>
-
-              </div>
-
-              {/* FILTER */}
-
-              <div className="flex bg-gray-100 rounded-xl p-1">
-
-                <button
-                  onClick={() =>
-                    setFilter("all")
-                  }
-                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-                    filter === "all"
-                      ? "bg-white text-[#084f70] shadow-sm"
-                      : "text-gray-500"
-                  }`}
-                >
-                  All
-                </button>
-
-                <button
-                  onClick={() =>
-                    setFilter("today")
-                  }
-                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-                    filter === "today"
-                      ? "bg-white text-[#084f70] shadow-sm"
-                      : "text-gray-500"
-                  }`}
-                >
-                  Today
-                </button>
-
-                <button
-                  onClick={() =>
-                    setFilter("upcoming")
-                  }
-                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-                    filter === "upcoming"
-                      ? "bg-white text-[#084f70] shadow-sm"
-                      : "text-gray-500"
-                  }`}
-                >
-                  Upcoming
-                </button>
-
-              </div>
-
-            </div>
+            <p className="text-gray-500 mt-2">
+              Open a class to prepare the lesson,
+              review the student's progress and
+              record coaching information.
+            </p>
 
           </div>
 
-          {/* ================================= */}
-          {/* EMPTY */}
-          {/* ================================= */}
+          <div className="p-6 md:p-8">
 
-          {sortedClasses.length ===
-          0 ? (
-            <div className="text-center py-16 px-6">
+            {todayClasses.length === 0 ? (
+              <div className="text-center py-12">
 
-              <div className="text-5xl mb-4">
-                📅
+                <div className="text-5xl mb-4">
+                  🌊
+                </div>
+
+                <h3 className="text-xl font-bold text-[#00102e]">
+                  No classes today
+                </h3>
+
+                <p className="text-gray-500 mt-2">
+                  You don't have any scheduled
+                  classes for today.
+                </p>
+
               </div>
+            ) : (
+              <div className="space-y-4">
 
-              <h3 className="text-2xl font-bold text-[#00102e]">
-                No classes found
-              </h3>
-
-              <p className="text-gray-500 mt-2">
-                There are no classes matching
-                this filter.
-              </p>
-
-            </div>
-          ) : (
-
-            /* ================================= */
-            /* CLASSES */
-            /* ================================= */
-
-            <div className="p-6 md:p-8 space-y-5">
-
-              {sortedClasses.map(
-                (classItem) => {
-
-                  const student =
-                    classItem.student;
-
-                  const isProcessing =
-                    processingId ===
-                    classItem._id;
-
-                  return (
+                {todayClasses.map(
+                  (classItem) => (
                     <div
-                      key={
-                        classItem._id
-                      }
-                      className="border border-gray-200 rounded-2xl overflow-hidden"
+                      key={classItem._id}
+                      className="border border-gray-200 rounded-2xl p-5 md:p-6"
                     >
 
-                      {/* CLASS TOP */}
+                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
 
-                      <div className="p-6">
+                        {/* CLASS INFO */}
 
-                        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                        <div>
 
-                          {/* STUDENT */}
+                          <div className="flex flex-wrap items-center gap-2">
 
-                          <div>
+                            <h3 className="text-xl md:text-2xl font-bold text-[#00102e]">
+                              {
+                                classItem.student
+                                  ?.fullName ||
+                                "Student"
+                              }
+                            </h3>
 
-                            <div className="flex flex-wrap items-center gap-2">
-
-                              <h3 className="text-xl md:text-2xl font-bold text-[#00102e]">
-                                {
-                                  student?.fullName ||
-                                  classItem.name
-                                }
-                              </h3>
-
+                            {classItem.booking
+                              ?.scheduleType && (
                               <span
                                 className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                  classItem.scheduleType ===
+                                  classItem.booking
+                                    .scheduleType ===
                                   "fixed"
                                     ? "bg-blue-50 text-[#084f70]"
                                     : "bg-green-50 text-green-700"
                                 }`}
                               >
-                                {classItem.scheduleType ===
+                                {classItem.booking
+                                  .scheduleType ===
                                 "fixed"
                                   ? "FIXED"
                                   : "FLEXIBLE"}
                               </span>
-
-                              <span
-                                className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                  classItem.classStatus ===
-                                  "held"
-                                    ? "bg-green-50 text-green-700"
-                                    : classItem.classStatus ===
-                                      "missed"
-                                    ? "bg-red-50 text-red-600"
-                                    : "bg-yellow-50 text-yellow-700"
-                                }`}
-                              >
-                                {classItem.classStatus.toUpperCase()}
-                              </span>
-
-                            </div>
-
-                            <p className="text-gray-500 mt-2">
-                              {student?.email ||
-                                classItem.email}
-                            </p>
+                            )}
 
                           </div>
 
-                          {/* STUDENT LINK */}
+                          <p className="text-[#084f70] font-semibold mt-2">
+                            {formatTime(
+                              classItem.startTime
+                            )}{" "}
+                            –{" "}
+                            {formatTime(
+                              classItem.endTime
+                            )}
+                          </p>
 
-                          {student?._id && (
-                            <button
-                              onClick={() =>
-                                router.push(
-                                  `/admin/students/${student._id}`
-                                )
+                          <p className="text-gray-500 mt-1">
+                            {classItem.location}
+                          </p>
+
+                        </div>
+
+                        {/* STUDENT PROGRESS */}
+
+                        <div className="flex gap-3">
+
+                          <div className="bg-gray-50 rounded-xl px-4 py-3">
+
+                            <p className="text-xs uppercase font-semibold text-gray-400">
+                              Completed
+                            </p>
+
+                            <p className="text-xl font-bold text-[#00102e]">
+                              {
+                                classItem.student
+                                  ?.lessonsCompleted ??
+                                0
                               }
-                              className="self-start px-4 py-2 rounded-xl border border-[#084f70]/20 text-[#084f70] font-semibold hover:bg-blue-50 transition"
-                            >
-                              View Student →
-                            </button>
-                          )}
-
-                        </div>
-
-                        {/* ================================= */}
-                        {/* DETAILS */}
-                        {/* ================================= */}
-
-                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-
-                          {/* DATE */}
-
-                          <div className="bg-gray-50 rounded-xl p-4">
-
-                            <p className="text-xs font-semibold text-gray-400 uppercase">
-                              Date
-                            </p>
-
-                            <p className="font-semibold text-[#00102e] mt-2">
-                              {formatDate(
-                                classItem.date
-                              )}
                             </p>
 
                           </div>
 
-                          {/* TIME */}
+                          <div className="bg-blue-50 rounded-xl px-4 py-3">
 
-                          <div className="bg-gray-50 rounded-xl p-4">
-
-                            <p className="text-xs font-semibold text-gray-400 uppercase">
-                              Time
+                            <p className="text-xs uppercase font-semibold text-gray-400">
+                              Remaining
                             </p>
 
-                            <p className="font-semibold text-[#00102e] mt-2">
-                              {formatTime(
-                                classItem.startTime
-                              )}{" "}
-                              –{" "}
-                              {formatTime(
-                                classItem.endTime
-                              )}
-                            </p>
-
-                          </div>
-
-                          {/* LOCATION */}
-
-                          <div className="bg-gray-50 rounded-xl p-4">
-
-                            <p className="text-xs font-semibold text-gray-400 uppercase">
-                              Location
-                            </p>
-
-                            <p className="font-semibold text-[#00102e] mt-2">
-                              {classItem.location}
-                            </p>
-
-                          </div>
-
-                          {/* LESSONS */}
-
-                          <div className="bg-gray-50 rounded-xl p-4">
-
-                            <p className="text-xs font-semibold text-gray-400 uppercase">
-                              Lessons Remaining
-                            </p>
-
-                            <p className="font-semibold text-[#00102e] mt-2">
-                              {student?.lessonsRemaining ??
-                                "—"}
+                            <p className="text-xl font-bold text-[#084f70]">
+                              {
+                                classItem.student
+                                  ?.lessonsRemaining ??
+                                0
+                              }
                             </p>
 
                           </div>
 
                         </div>
 
-                        {/* ================================= */}
-                        {/* ACTION AREA */}
-                        {/* ================================= */}
+                        {/* OPEN */}
 
-                        {classItem.classStatus ===
-                          "scheduled" && (
-                          <div className="mt-6 pt-6 border-t border-gray-100">
-
-                            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-
-                              <div>
-
-                                <p className="font-semibold text-[#00102e]">
-                                  Has this class happened?
-                                </p>
-
-                                <p className="text-sm text-gray-500 mt-1">
-                                  Mark it as held if
-                                  the lesson took
-                                  place, or missed if
-                                  it did not.
-                                </p>
-
-                              </div>
-
-                              <div className="flex gap-3">
-
-                                <button
-                                  disabled={
-                                    isProcessing
-                                  }
-                                  onClick={() =>
-                                    updateClassStatus(
-                                      classItem._id,
-                                      "missed"
-                                    )
-                                  }
-                                  className="px-5 py-3 rounded-xl border border-red-200 text-red-600 font-semibold hover:bg-red-50 disabled:opacity-50 transition"
-                                >
-                                  {isProcessing
-                                    ? "Processing..."
-                                    : "Mark Missed"}
-                                </button>
-
-                                <button
-                                  disabled={
-                                    isProcessing
-                                  }
-                                  onClick={() =>
-                                    updateClassStatus(
-                                      classItem._id,
-                                      "held"
-                                    )
-                                  }
-                                  className="px-5 py-3 rounded-xl bg-[#084f70] text-white font-semibold hover:bg-[#043e58] disabled:opacity-50 transition"
-                                >
-                                  {isProcessing
-                                    ? "Processing..."
-                                    : "Mark Held"}
-                                </button>
-
-                              </div>
-
-                            </div>
-
-                          </div>
-                        )}
-
-                        {/* ================================= */}
-                        {/* COMPLETED STATUS */}
-                        {/* ================================= */}
-
-                        {classItem.classStatus ===
-                          "held" && (
-                          <div className="mt-6 bg-green-50 border border-green-100 rounded-xl p-4">
-
-                            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-
-                              <div>
-
-                                <p className="font-semibold text-green-800">
-                                  ✓ Class completed
-                                </p>
-
-                                <p className="text-sm text-green-700 mt-1">
-                                  This class was
-                                  counted as a
-                                  lesson.
-                                </p>
-
-                              </div>
-
-                              <button
-                                onClick={() =>
-                                  router.push(
-                                    `/admin/students/${student?._id}`
-                                  )
-                                }
-                                className="self-start px-4 py-2 rounded-xl bg-white border border-green-200 text-green-700 font-semibold hover:bg-green-100 transition"
-                              >
-                                Add / Edit Review →
-                              </button>
-
-                            </div>
-
-                          </div>
-                        )}
-
-                        {/* ================================= */}
-                        {/* MISSED STATUS */}
-                        {/* ================================= */}
-
-                        {classItem.classStatus ===
-                          "missed" && (
-                          <div className="mt-6 bg-red-50 border border-red-100 rounded-xl p-4">
-
-                            <p className="font-semibold text-red-700">
-                              Class missed
-                            </p>
-
-                            <p className="text-sm text-red-600 mt-1">
-                              No lesson was deducted
-                              from the student's
-                              package.
-                            </p>
-
-                          </div>
-                        )}
+                        <button
+                          onClick={() => {
+                            window.location.href =
+                              `/admin/classes/${classItem._id}`;
+                          }}
+                          className="px-6 py-3 rounded-xl bg-[#084f70] text-white font-semibold hover:bg-[#043e58] transition whitespace-nowrap"
+                        >
+                          Open Class →
+                        </button>
 
                       </div>
 
                     </div>
-                  );
-                }
+                  )
+                )}
+
+              </div>
+            )}
+
+          </div>
+
+        </section>
+
+        {/* ================================================= */}
+        {/* UPCOMING CLASSES */}
+        {/* ================================================= */}
+
+        <section className="bg-white rounded-[28px] shadow-xl overflow-hidden mb-6">
+
+          <div className="p-6 md:p-8 border-b border-gray-100">
+
+            <p className="text-sm font-semibold text-[#084f70] uppercase tracking-wide">
+              Coming Up
+            </p>
+
+            <h2 className="text-2xl md:text-3xl font-bold text-[#00102e] mt-1">
+              Upcoming Classes
+            </h2>
+
+          </div>
+
+          <div className="p-6 md:p-8">
+
+            {upcomingClasses.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">
+                No upcoming classes.
+              </p>
+            ) : (
+              <div className="space-y-3">
+
+                {upcomingClasses.map(
+                  (classItem) => (
+                    <div
+                      key={classItem._id}
+                      className="border border-gray-100 rounded-xl p-4"
+                    >
+
+                      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+
+                        <div>
+
+                          <p className="font-bold text-[#00102e]">
+                            {
+                              classItem.student
+                                ?.fullName ||
+                              "Student"
+                            }
+                          </p>
+
+                          <p className="text-sm text-[#084f70] font-semibold mt-1">
+                            {formatShortDate(
+                              classItem.date
+                            )}{" "}
+                            •{" "}
+                            {formatTime(
+                              classItem.startTime
+                            )}{" "}
+                            –{" "}
+                            {formatTime(
+                              classItem.endTime
+                            )}
+                          </p>
+
+                          <p className="text-sm text-gray-500 mt-1">
+                            {classItem.location}
+                          </p>
+
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            window.location.href =
+                              `/admin/classes/${classItem._id}`;
+                          }}
+                          className="self-start px-4 py-2 rounded-xl border border-[#084f70]/20 text-[#084f70] font-semibold hover:bg-blue-50 transition"
+                        >
+                          Open →
+                        </button>
+
+                      </div>
+
+                    </div>
+                  )
+                )}
+
+              </div>
+            )}
+
+          </div>
+
+        </section>
+
+        {/* ================================================= */}
+        {/* STUDENT SEARCH */}
+        {/* ================================================= */}
+
+        <section className="bg-white rounded-[28px] shadow-xl overflow-hidden">
+
+          <div className="p-6 md:p-8 border-b border-gray-100">
+
+            <p className="text-sm font-semibold text-[#084f70] uppercase tracking-wide">
+              Students
+            </p>
+
+            <h2 className="text-2xl md:text-3xl font-bold text-[#00102e] mt-1">
+              Find a Student
+            </h2>
+
+            <p className="text-gray-500 mt-2">
+              Open any student's coaching workspace,
+              even if they don't have a class today.
+            </p>
+
+          </div>
+
+          <div className="p-6 md:p-8">
+
+            <input
+              type="text"
+              value={search}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
+              placeholder="Search by name, email or phone..."
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#084f70]/20 focus:border-[#084f70]"
+            />
+
+            <div className="mt-5 grid md:grid-cols-2 gap-3">
+
+              {filteredStudents.length === 0 ? (
+                <div className="md:col-span-2 text-center py-8">
+                  <p className="text-gray-500">
+                    No students found.
+                  </p>
+                </div>
+              ) : (
+                filteredStudents.map(
+                  (student) => (
+                    <div
+                      key={student._id}
+                      className="border border-gray-100 rounded-xl p-4"
+                    >
+
+                      <div className="flex items-center justify-between gap-4">
+
+                        <div>
+
+                          <p className="font-bold text-[#00102e]">
+                            {student.fullName}
+                          </p>
+
+                          <p className="text-sm text-gray-500 mt-1">
+                            {student.email}
+                          </p>
+
+                          <p className="text-sm text-[#084f70] font-semibold mt-2">
+                            {student.lessonsCompleted}{" "}
+                            completed •{" "}
+                            {student.lessonsRemaining}{" "}
+                            remaining
+                          </p>
+
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            window.location.href =
+                              `/admin/students/${student._id}`;
+                          }}
+                          className="px-4 py-2 rounded-xl border border-[#084f70]/20 text-[#084f70] font-semibold hover:bg-blue-50 transition whitespace-nowrap"
+                        >
+                          View →
+                        </button>
+
+                      </div>
+
+                    </div>
+                  )
+                )
               )}
 
             </div>
-          )}
+
+          </div>
 
         </section>
 

@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
+
 import Student from "@/lib/models/Student";
 import ClassOccurrence from "@/lib/models/ClassOccurrence";
 import Booking from "@/lib/models/Booking";
+import LearningPlan from "@/lib/models/LearningPlan";
+import ClassSkillAssessment from "@/lib/models/ClassSkillAssessment";
+import CoachEvaluation from "@/lib/models/CoachEvaluation";
+
+// Register referenced models for populate()
+import "@/lib/models/Timeslot";
+import "@/lib/models/Curriculum";
+import "@/lib/models/CurriculumVersion";
+import "@/lib/models/Coach";
 
 interface RouteParams {
   params: Promise<{
@@ -66,7 +76,7 @@ export async function GET(
         .lean();
 
     // ---------------------------------
-    // 4. CALCULATE PROGRESS
+    // 4. CALCULATE PACKAGE PROGRESS
     // ---------------------------------
 
     const packageSize =
@@ -133,7 +143,73 @@ export async function GET(
       completedClasses[0] || null;
 
     // ---------------------------------
-    // 7. RESPONSE
+    // 7. GET LEARNING PLAN
+    // ---------------------------------
+
+    const learningPlan =
+      await LearningPlan.findOne({
+        student: id,
+      })
+        .populate(
+          "curriculum",
+          "name slug pathway description status activeVersion"
+        )
+        .populate(
+          "curriculumVersion",
+          "versionNumber status levels classPlans"
+        )
+        .populate(
+          "lastReviewedBy",
+          "fullName email"
+        )
+        .lean();
+
+    // ---------------------------------
+    // 8. GET SKILL ASSESSMENTS
+    // ---------------------------------
+
+    const assessments =
+      await ClassSkillAssessment.find({
+        student: id,
+      })
+        .populate(
+          "classOccurrence",
+          "date startTime endTime location status"
+        )
+        .populate(
+          "assessedBy",
+          "fullName email"
+        )
+        .sort({
+          assessedAt: -1,
+          createdAt: -1,
+        })
+        .lean();
+
+    // ---------------------------------
+    // 9. GET COACH EVALUATIONS
+    // ---------------------------------
+
+    const evaluations =
+      await CoachEvaluation.find({
+        student: id,
+      })
+        .populate(
+          "classOccurrence",
+          "date startTime endTime location status"
+        )
+        .populate(
+          "coach",
+          "fullName email"
+        )
+        .sort({
+          evaluatedAt: -1,
+          createdAt: -1,
+        })
+        .lean();
+
+    // ---------------------------------
+    // 10. RESPONSE
     // ---------------------------------
 
     return NextResponse.json({
@@ -158,6 +234,13 @@ export async function GET(
       nextClass,
 
       latestCompletedClass,
+
+      learningPlan:
+        learningPlan || null,
+
+      assessments,
+
+      evaluations,
     });
   } catch (error: any) {
     console.error(

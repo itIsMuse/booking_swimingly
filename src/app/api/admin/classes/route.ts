@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import ClassOccurrence from "@/lib/models/ClassOccurrence";
+import "@/lib/models/Student";
+import "@/lib/models/Booking";
+import "@/lib/models/Coach";
 
 export async function GET() {
   try {
@@ -32,15 +35,19 @@ export async function GET() {
       occurrences,
     });
   } catch (error: any) {
-    console.error(
-      "Failed to fetch class occurrences:",
-      error
-    );
+    console.error("========== CLASS FETCH ERROR ==========");
+    console.error("Error name:", error?.name);
+    console.error("Error message:", error?.message);
+    console.error("Error stack:", error?.stack);
+    console.error("Full error:", error);
+    console.error("========================================");
 
     return NextResponse.json(
       {
         success: false,
-        error: "Failed to load classes.",
+        error:
+          error?.message ||
+          "Failed to load classes.",
       },
       { status: 500 }
     );

@@ -1,3 +1,4 @@
+
 import mongoose, { Schema, models, model, Model } from "mongoose";
 
 export type SkillAssessmentStatus =
@@ -6,27 +7,15 @@ export type SkillAssessmentStatus =
   | "developing"
   | "achieved";
 
-export type AssessmentType =
-  | "skill"
-  | "drill";
+export type AssessmentType = "skill" | "drill";
 
 export interface IClassSkillAssessment {
   classOccurrence: mongoose.Types.ObjectId;
   student: mongoose.Types.ObjectId;
 
-  // ---------------------------------
-  // CURRICULUM REFERENCE
-  // ---------------------------------
-
   curriculum: mongoose.Types.ObjectId;
-
   curriculumVersion: mongoose.Types.ObjectId;
-
   curriculumVersionNumber: number;
-
-  // ---------------------------------
-  // SKILL / DRILL
-  // ---------------------------------
 
   assessmentType: AssessmentType;
 
@@ -36,61 +25,35 @@ export interface IClassSkillAssessment {
   drillKey?: string;
   drillName?: string;
 
-  // ---------------------------------
-  // ASSESSMENT
-  // ---------------------------------
-
   status: SkillAssessmentStatus;
 
   coachObservation?: string;
 
   strengths: string[];
-
   areasToImprove: string[];
 
-  // ---------------------------------
-  // COACH DECISION
-  // ---------------------------------
-
-  recommendedAction?:
-    | "progress"
-    | "repeat"
-    | "regress"
-    | "maintain";
+  recommendedAction?: "progress" | "repeat" | "regress" | "maintain";
 
   coachRecommendation?: string;
 
   assessedBy?: mongoose.Types.ObjectId;
-
   assessedAt?: Date;
 }
 
 const ClassSkillAssessmentSchema =
   new Schema<IClassSkillAssessment>(
     {
-      // ---------------------------------
-      // CLASS
-      // ---------------------------------
-
       classOccurrence: {
         type: Schema.Types.ObjectId,
         ref: "ClassOccurrence",
         required: true,
       },
 
-      // ---------------------------------
-      // STUDENT
-      // ---------------------------------
-
       student: {
         type: Schema.Types.ObjectId,
         ref: "Student",
         required: true,
       },
-
-      // ---------------------------------
-      // CURRICULUM
-      // ---------------------------------
 
       curriculum: {
         type: Schema.Types.ObjectId,
@@ -109,19 +72,11 @@ const ClassSkillAssessmentSchema =
         required: true,
       },
 
-      // ---------------------------------
-      // ASSESSMENT TYPE
-      // ---------------------------------
-
       assessmentType: {
         type: String,
         enum: ["skill", "drill"],
         required: true,
       },
-
-      // ---------------------------------
-      // SKILL
-      // ---------------------------------
 
       skillKey: {
         type: String,
@@ -135,10 +90,6 @@ const ClassSkillAssessmentSchema =
         trim: true,
       },
 
-      // ---------------------------------
-      // DRILL
-      // ---------------------------------
-
       drillKey: {
         type: String,
         default: "",
@@ -151,10 +102,6 @@ const ClassSkillAssessmentSchema =
         trim: true,
       },
 
-      // ---------------------------------
-      // ASSESSMENT STATUS
-      // ---------------------------------
-
       status: {
         type: String,
         enum: [
@@ -165,10 +112,6 @@ const ClassSkillAssessmentSchema =
         ],
         default: "not_started",
       },
-
-      // ---------------------------------
-      // COACH OBSERVATION
-      // ---------------------------------
 
       coachObservation: {
         type: String,
@@ -186,18 +129,9 @@ const ClassSkillAssessmentSchema =
         default: [],
       },
 
-      // ---------------------------------
-      // COACH DECISION
-      // ---------------------------------
-
       recommendedAction: {
         type: String,
-        enum: [
-          "progress",
-          "repeat",
-          "regress",
-          "maintain",
-        ],
+        enum: ["progress", "repeat", "regress", "maintain"],
         default: null,
       },
 
@@ -206,10 +140,6 @@ const ClassSkillAssessmentSchema =
         default: "",
         trim: true,
       },
-
-      // ---------------------------------
-      // ASSESSOR
-      // ---------------------------------
 
       assessedBy: {
         type: Schema.Types.ObjectId,
@@ -227,10 +157,7 @@ const ClassSkillAssessmentSchema =
     }
   );
 
-// ---------------------------------
-// INDEXES
-// ---------------------------------
-
+// Indexes
 ClassSkillAssessmentSchema.index({
   classOccurrence: 1,
 });
@@ -250,12 +177,9 @@ ClassSkillAssessmentSchema.index({
   skillKey: 1,
 });
 
-// ---------------------------------
-// MODEL
-// ---------------------------------
-
-const ClassSkillAssessment: Model<IClassSkillAssessment> =
-  models.ClassSkillAssessment ||
+// Explicitly type the cached model as well as the newly created model.
+const ClassSkillAssessment =
+  (models.ClassSkillAssessment as Model<IClassSkillAssessment>) ||
   model<IClassSkillAssessment>(
     "ClassSkillAssessment",
     ClassSkillAssessmentSchema
