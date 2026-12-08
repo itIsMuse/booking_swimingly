@@ -77,14 +77,14 @@ function isNonEmptyString(value: unknown): value is string {
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+ { params }: { params: Promise<{ id: string }> }
 ) {
   let session: mongoose.ClientSession | null = null;
 
   try {
     await connectToDB();
 
-    const occurrenceId = params.id;
+   const { id: occurrenceId } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(occurrenceId)) {
       return NextResponse.json(
