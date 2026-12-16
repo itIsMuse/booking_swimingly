@@ -456,15 +456,16 @@ export async function POST(
         }
       }
 
-      learningPlan.currentFocus = evaluation.currentFocus;
-      learningPlan.currentFocusSkillKey =
-        evaluation.currentFocusSkillKey ?? "";
-      learningPlan.currentFocusSkillName =
-        evaluation.currentFocusSkillName ?? "";
+     learningPlan.currentFocus = evaluation.currentFocus;
+learningPlan.currentFocusSkillKey = evaluation.currentFocusSkillKey;
+learningPlan.currentFocusSkillName = evaluation.currentFocusSkillName;
 
-      learningPlan.nextGoal = evaluation.nextClassFocus;
-      learningPlan.lastReviewedAt = assessedAt;
-      learningPlan.lastReviewedBy = coach._id;
+learningPlan.nextGoal = evaluation.nextClassFocus;
+learningPlan.nextClassObjectives =
+  evaluation.nextClassObjectives ?? [];
+
+learningPlan.lastReviewedAt = new Date();
+learningPlan.lastReviewedBy = coach._id;
 
       await learningPlan.save({ session });
 

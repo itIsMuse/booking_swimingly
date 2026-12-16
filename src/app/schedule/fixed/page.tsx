@@ -230,8 +230,8 @@ if (!res.ok) {
 }
 
       router.push(
-        `/welcome?id=${studentId}&schedule=fixed`
-      );
+  `/student/dashboard?id=${studentId}`
+);
     } catch (error: any) {
       console.error(error);
       setMessage(

@@ -404,8 +404,8 @@ function FlexibleScheduleContent() {
       }
 
       router.push(
-        `/welcome?id=${studentId}&schedule=flexible`
-      );
+  `/student/dashboard?id=${studentId}`
+);
     } catch (error: any) {
       console.error(error);
 

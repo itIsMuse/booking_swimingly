@@ -55,6 +55,7 @@ interface LearningPlan {
   currentFocusSkillName?: string;
   nextGoal?: string;
   nextGoalSkillName?: string;
+  nextClassObjectives?: string[];
   status?: string;
   skills?: {
     skillKey: string;
@@ -461,7 +462,25 @@ function StudentDashboardContent() {
                       "Not yet assigned"}
                   </p>
                 </div>
+
               </div>
+              {learningPlan.nextClassObjectives &&
+        learningPlan.nextClassObjectives.length > 0 && (
+          <div className="mb-6 rounded-lg bg-blue-50 p-4">
+            <h3 className="mb-3 font-semibold text-[#00102e]">
+              Next Class Objectives
+            </h3>
+
+            <ul className="list-inside list-disc space-y-2 text-sm text-gray-600">
+              {learningPlan.nextClassObjectives.map(
+                (objective, index) => (
+                  <li key={index}>{objective}</li>
+                )
+              )}
+            </ul>
+          </div>
+        )}
+
 
               <h3 className="mb-3 font-semibold text-[#00102e]">
                 Skill development

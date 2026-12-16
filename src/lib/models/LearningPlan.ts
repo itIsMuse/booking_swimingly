@@ -75,6 +75,8 @@ export interface ILearningPlan {
 
   nextGoalSkillName?: string;
 
+  nextClassObjectives?: string[];
+
   // ---------------------------------
   // SKILL PROGRESS
   // ---------------------------------
