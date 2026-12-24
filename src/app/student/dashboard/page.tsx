@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+
 interface Student {
   _id: string;
   fullName: string;
@@ -11,7 +12,7 @@ interface Student {
   phone?: string;
   package: number;
   lessonsCompleted: number;
-  lessonsRemaining: number;
+lessonsRemaining: number;
   paymentStatus: string;
   scheduleType?: string;
   preferredLocation?: string;
@@ -94,8 +95,18 @@ interface Evaluation {
   };
 }
 
+interface StudentPackage {
+  totalLessons: number;
+  lessonsCompleted: number;
+  lessonsRemaining: number;
+  status: string;
+  activatedAt?: string;
+  expiresAt?: string;
+}
+
 interface DashboardData {
   student: Student;
+  studentPackage: StudentPackage | null;
   bookings: Booking[];
   classes: ClassOccurrence[];
   learningPlan: LearningPlan | null;
@@ -215,39 +226,48 @@ function StudentDashboardContent() {
     );
   }
 
-  const {
-    student,
-    bookings,
-    classes,
-    learningPlan,
-    assessments,
-    evaluations,
-  } = data;
+const {
+  student,
+  studentPackage,
+  bookings,
+  classes,
+  learningPlan,
+  assessments,
+  evaluations,
+} = data;
 
-  const totalLessons = student.package || 8;
-  const completedLessons = student.lessonsCompleted || 0;
-  const remainingLessons = student.lessonsRemaining || 0;
+const totalLessons = studentPackage?.totalLessons ?? 8;
 
-  const progress = totalLessons
-    ? Math.min(100, Math.max(0, (completedLessons / totalLessons) * 100))
-    : 0;
+const completedLessons = studentPackage?.lessonsCompleted ?? 0;
 
-  const upcomingClasses = classes.filter(
-    (item) => item.status === "scheduled"
-  );
+const remainingLessons = studentPackage?.lessonsRemaining ?? 0;
 
-  const bookingRequests = bookings.filter(
-    (item) =>
-      item.bookingStatus === "pending" ||
-      item.bookingStatus === "confirmed"
-  );
+const progress = totalLessons
+  ? Math.min(100, Math.max(0, (completedLessons / totalLessons) * 100))
+  : 0;
 
-  const classHistory = classes.filter(
-    (item) =>
-      item.status === "held" ||
-      item.status === "missed" ||
-      item.status === "cancelled"
-  );
+const packageStatus = studentPackage?.status ?? "no_package";
+
+const packageExpiryDate = studentPackage?.expiresAt
+  ? new Date(studentPackage.expiresAt)
+  : null;
+
+const upcomingClasses = classes.filter(
+  (item) => item.status === "scheduled"
+);
+
+const bookingRequests = bookings.filter(
+  (item) =>
+    item.bookingStatus === "pending" ||
+    item.bookingStatus === "confirmed"
+);
+
+const classHistory = classes.filter(
+  (item) =>
+    item.status === "held" ||
+    item.status === "missed" ||
+    item.status === "cancelled"
+);
 
   return (
     <main className="min-h-screen bg-[#00102e] px-4 py-8 text-gray-800 sm:px-6 lg:px-10">

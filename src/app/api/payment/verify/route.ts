@@ -1,7 +1,10 @@
+import StudentPackage from "@/lib/models/StudentPackage";
+import { assignPackageStatus } from "@/lib/services/studentPackageService";
 import { NextResponse } from "next/server";
 import { connectToDB } from "@/lib/db";
 import Payment from "@/lib/models/Payment";
 import Student from "@/lib/models/Student";
+import { calculatePackageExpiry } from "@/lib/services/studentPackageService";
 
 export async function GET(req: Request) {
   try {
@@ -88,6 +91,42 @@ export async function GET(req: Request) {
         setDefaultsOnInsert: true,
       }
     );
+
+    // 6. Create a package for this successful payment
+const existingPackage = await StudentPackage.findOne({
+  paymentReference: reference,
+});
+
+if (!existingPackage) {
+  const packageStatus = await assignPackageStatus(student._id);
+
+  await StudentPackage.create({
+    studentId: student._id,
+    paymentReference: reference,
+
+    totalLessons: 8,
+    lessonsCompleted: 0,
+    lessonsRemaining: 8,
+
+    price: payment.amount,
+    currency: "NGN",
+
+    status: packageStatus,
+
+    paidAt: new Date(),
+
+    activatedAt:
+  packageStatus === "active" ? new Date() : undefined,
+
+expiresAt:
+  packageStatus === "active"
+    ? calculatePackageExpiry(new Date())
+    : undefined,
+
+    allowRollover: false,
+    rolloverLessons: 0,
+  });
+}
 
     // 6. Return student ID to frontend
     return NextResponse.json({

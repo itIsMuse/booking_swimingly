@@ -1,9 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-
 import { connectToDB } from "@/lib/db";
-
 import Booking from "@/lib/models/Booking";
 import ClassOccurrence from "@/lib/models/ClassOccurrence";
 import ClassPlanSnapshot from "@/lib/models/ClassPlanSnapshot";
@@ -12,6 +10,8 @@ import Coach from "@/lib/models/Coach";
 import CoachEvaluation from "@/lib/models/CoachEvaluation";
 import LearningPlan from "@/lib/models/LearningPlan";
 import Student from "@/lib/models/Student";
+import StudentPackage from "@/lib/models/StudentPackage";
+import { calculatePackageExpiry } from "@/lib/services/studentPackageService";
 
 const VALID_STATUSES = [
   "not_started",
@@ -591,38 +591,103 @@ learningPlan.lastReviewedBy = coach._id;
         throw new Error("BOOKING_COMPLETION_CONFLICT");
       }
 
-      // ---------------------------------
-      // 11. DEDUCT ONE LESSON
-      // ---------------------------------
+     // ---------------------------------
+// ---------------------------------
+// 11. CHECK ACTIVE PACKAGE AND EXPIRY
+// ---------------------------------
 
-      const updatedStudent = await Student.findOneAndUpdate(
-        {
-          _id: student._id,
-          lessonsRemaining: { $gt: 0 },
-        },
-        {
-          $inc: {
-            lessonsRemaining: -1,
-            lessonsCompleted: 1,
-          },
-        },
-        {
-          new: true,
-          runValidators: true,
-          session,
-        }
-      );
+let activePackage = await StudentPackage.findOne({
+  studentId: student._id,
+  status: "active",
+}).session(session);
 
-      if (!updatedStudent) {
-        throw new Error("LESSON_DEDUCTION_FAILED");
-      }
+const now = new Date();
 
-      completedResult = {
-        occurrenceId: claimedOccurrence._id.toString(),
-        studentId: updatedStudent._id.toString(),
-        lessonsRemaining: updatedStudent.lessonsRemaining,
-        lessonsCompleted: updatedStudent.lessonsCompleted,
-      };
+// If the active package has expired, mark it as expired
+if (activePackage && activePackage.expiresAt && activePackage.expiresAt <= now) {
+  activePackage.status = "expired";
+
+  await activePackage.save({ session });
+
+  activePackage = null;
+}
+
+// If there is no active package, activate the next queued package
+// If no package is available, inspect the student's package records
+if (!activePackage) {
+  const studentPackages = await StudentPackage.find({
+    studentId: student._id,
+  })
+    .select(
+      "studentId status totalLessons lessonsCompleted lessonsRemaining activatedAt expiresAt createdAt"
+    )
+    .session(session)
+    .lean();
+
+  console.error("NO ACTIVE PACKAGE AVAILABLE");
+  console.error("Student ID:", student._id);
+  console.error("Student packages:", studentPackages);
+
+  throw new Error("NO_ACTIVE_PACKAGE_AVAILABLE");
+}
+// ---------------------------------
+// 12. ACTIVATE NEXT QUEUED PACKAGE
+// ---------------------------------
+
+let currentPackage = activePackage;
+
+if (activePackage.status === "exhausted") {
+  const nextPackage = await StudentPackage.findOne({
+    studentId: student._id,
+    status: "queued",
+  })
+    .sort({ createdAt: 1 })
+    .session(session);
+
+  if (nextPackage) {
+  const activationDate = new Date();
+
+  nextPackage.status = "active";
+  nextPackage.activatedAt = activationDate;
+  nextPackage.expiresAt = calculatePackageExpiry(activationDate);
+
+  await nextPackage.save({ session });
+
+  currentPackage = nextPackage;
+}
+}
+
+// ---------------------------------
+// 13. SYNCHRONIZE STUDENT COUNTERS
+// ---------------------------------
+
+const updatedStudent = await Student.findOneAndUpdate(
+  {
+    _id: student._id,
+  },
+  {
+    $set: {
+      lessonsRemaining: currentPackage.lessonsRemaining,
+      lessonsCompleted: currentPackage.lessonsCompleted,
+    },
+  },
+  {
+    new: true,
+    runValidators: true,
+    session,
+  }
+);
+
+if (!updatedStudent) {
+  throw new Error("LESSON_DEDUCTION_FAILED");
+}
+
+completedResult = {
+  occurrenceId: claimedOccurrence._id.toString(),
+  studentId: updatedStudent._id.toString(),
+  lessonsRemaining: updatedStudent.lessonsRemaining,
+  lessonsCompleted: updatedStudent.lessonsCompleted,
+};
     });
 
     return NextResponse.json(

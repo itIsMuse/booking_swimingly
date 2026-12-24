@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
-
+import StudentPackage from "@/lib/models/StudentPackage";
 import { connectToDB } from "@/lib/db";
-
 import Student from "@/lib/models/Student";
 import Booking from "@/lib/models/Booking";
 import ClassOccurrence from "@/lib/models/ClassOccurrence";
@@ -43,6 +42,40 @@ export async function GET(
         { status: 404 }
       );
     }
+
+    // 2. GET STUDENT'S CURRENT PACKAGE
+
+let studentPackage = await StudentPackage.findOne({
+  studentId: student._id,
+  status: "active",
+}).select(
+  "totalLessons lessonsCompleted lessonsRemaining status activatedAt expiresAt"
+);
+
+// If there is no active package, get the next queued package
+if (!studentPackage) {
+  studentPackage = await StudentPackage.findOne({
+    studentId: student._id,
+    status: "queued",
+  })
+    .sort({ createdAt: 1 })
+    .select(
+      "totalLessons lessonsCompleted lessonsRemaining status activatedAt expiresAt"
+    );
+}
+
+// If there is no active or queued package, get the most recent
+// expired or exhausted package for the dashboard status
+if (!studentPackage) {
+  studentPackage = await StudentPackage.findOne({
+    studentId: student._id,
+    status: { $in: ["expired", "exhausted"] },
+  })
+    .sort({ createdAt: -1 })
+    .select(
+      "totalLessons lessonsCompleted lessonsRemaining status activatedAt expiresAt"
+    );
+}
 
     // 2. GET ALL STUDENT BOOKINGS
     const bookings = await Booking.find({
@@ -89,14 +122,15 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: {
-        student,
-        bookings,
-        classes,
-        learningPlan,
-        assessments,
-        evaluations,
-      },
+     data: {
+  student,
+  studentPackage,
+  bookings,
+  classes,
+  learningPlan,
+  assessments,
+  evaluations,
+},
     });
   } catch (error: any) {
     console.error("Student dashboard API error:", error);
