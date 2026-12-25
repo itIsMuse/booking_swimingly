@@ -593,7 +593,8 @@ learningPlan.lastReviewedBy = coach._id;
 
      // ---------------------------------
 // ---------------------------------
-// 11. CHECK ACTIVE PACKAGE AND EXPIRY
+// ---------------------------------
+// 11. FIND AND VALIDATE ACTIVE PACKAGE
 // ---------------------------------
 
 let activePackage = await StudentPackage.findOne({
@@ -603,40 +604,61 @@ let activePackage = await StudentPackage.findOne({
 
 const now = new Date();
 
-// If the active package has expired, mark it as expired
-if (activePackage && activePackage.expiresAt && activePackage.expiresAt <= now) {
+if (
+  activePackage &&
+  activePackage.expiresAt &&
+  activePackage.expiresAt <= now
+) {
   activePackage.status = "expired";
-
   await activePackage.save({ session });
 
   activePackage = null;
 }
 
-// If there is no active package, activate the next queued package
-// If no package is available, inspect the student's package records
 if (!activePackage) {
-  const studentPackages = await StudentPackage.find({
+  const nextQueuedPackage = await StudentPackage.findOne({
     studentId: student._id,
+    status: "queued",
   })
-    .select(
-      "studentId status totalLessons lessonsCompleted lessonsRemaining activatedAt expiresAt createdAt"
-    )
-    .session(session)
-    .lean();
+    .sort({ createdAt: 1 })
+    .session(session);
 
-  console.error("NO ACTIVE PACKAGE AVAILABLE");
-  console.error("Student ID:", student._id);
-  console.error("Student packages:", studentPackages);
+  if (nextQueuedPackage) {
+    const activationDate = new Date();
 
+    nextQueuedPackage.status = "active";
+    nextQueuedPackage.activatedAt = activationDate;
+    nextQueuedPackage.expiresAt =
+      calculatePackageExpiry(activationDate);
+
+    await nextQueuedPackage.save({ session });
+
+    activePackage = nextQueuedPackage;
+  }
+}
+
+if (!activePackage) {
   throw new Error("NO_ACTIVE_PACKAGE_AVAILABLE");
 }
+
+if (activePackage.lessonsRemaining <= 0) {
+  throw new Error("NO_LESSONS_REMAINING");
+}
+
 // ---------------------------------
-// 12. ACTIVATE NEXT QUEUED PACKAGE
+// 12. DEDUCT LESSON FROM PACKAGE
 // ---------------------------------
+
+activePackage.lessonsRemaining -= 1;
+activePackage.lessonsCompleted += 1;
 
 let currentPackage = activePackage;
 
-if (activePackage.status === "exhausted") {
+if (activePackage.lessonsRemaining === 0) {
+  activePackage.status = "exhausted";
+
+  await activePackage.save({ session });
+
   const nextPackage = await StudentPackage.findOne({
     studentId: student._id,
     status: "queued",
@@ -645,16 +667,19 @@ if (activePackage.status === "exhausted") {
     .session(session);
 
   if (nextPackage) {
-  const activationDate = new Date();
+    const activationDate = new Date();
 
-  nextPackage.status = "active";
-  nextPackage.activatedAt = activationDate;
-  nextPackage.expiresAt = calculatePackageExpiry(activationDate);
+    nextPackage.status = "active";
+    nextPackage.activatedAt = activationDate;
+    nextPackage.expiresAt =
+      calculatePackageExpiry(activationDate);
 
-  await nextPackage.save({ session });
+    await nextPackage.save({ session });
 
-  currentPackage = nextPackage;
-}
+    currentPackage = nextPackage;
+  }
+} else {
+  await activePackage.save({ session });
 }
 
 // ---------------------------------
@@ -685,8 +710,8 @@ if (!updatedStudent) {
 completedResult = {
   occurrenceId: claimedOccurrence._id.toString(),
   studentId: updatedStudent._id.toString(),
-  lessonsRemaining: updatedStudent.lessonsRemaining,
-  lessonsCompleted: updatedStudent.lessonsCompleted,
+  lessonsRemaining: currentPackage.lessonsRemaining,
+  lessonsCompleted: currentPackage.lessonsCompleted,
 };
     });
 
